@@ -1,5 +1,5 @@
 {
- "as_of": "2026-11-28T01:28:59Z",
+ "as_of": "2026-11-28T15:38:17Z",
  "window_days": 7,
  "count": 52,
  "with_project_activity": 41,
@@ -573,7 +573,7 @@
    "reporter_comments": 1,
    "community_comments": 0,
    "last_activity": "2026-11-20T04:47:05Z",
-   "pulse": true
+   "pulse": false
   },
   {
    "project": "ClickHouse documentation",
