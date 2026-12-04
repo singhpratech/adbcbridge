@@ -1,5 +1,5 @@
 {
- "as_of": "2026-12-03T07:39:03Z",
+ "as_of": "2026-12-04T09:43:09Z",
  "window_days": 7,
  "count": 52,
  "with_project_activity": 41,
@@ -1067,7 +1067,7 @@
    "reporter_comments": 1,
    "community_comments": 0,
    "last_activity": "2026-11-26T02:30:57Z",
-   "pulse": true
+   "pulse": false
   },
   {
    "project": "Firebird ODBC (OdbcFb)",
