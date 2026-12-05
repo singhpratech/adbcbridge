@@ -2,10 +2,10 @@
   "$schema": "https://adbcbridge.org/compatibility.schema.json",
   "about": "Which databases adbcBridge is verified against, per operating system, with the driver quirks each entry needs. Generated from docs/COMPATIBILITY.md and the harness in tests/compat/test_matrix.py; do not edit by hand. Deliberately carries no\n                  generation date or commit: CI regenerates it and diffs, so the output has to be\n                  reproducible, and git records when it changed.",
   "counts": {
-    "linux": 53,
+    "linux": 56,
     "macos_arm64": 45,
     "windows_x64": 48,
-    "databases": 53
+    "databases": 56
   },
   "status_values": [
     "pass",
@@ -1405,6 +1405,83 @@
         "text_sortable": true
       },
       "notes": "a different engine and a different wire from the Db2 row above, not DRDA: IBM's own IBM i Access driver on the host-server ports, `SQL_DBMS_NAME` \"DB2/400 SQL\" 07.05.0015. **Hosted** \u2014 IBM i runs on Power hardware, there is no container and no emulator, and the entry points at [PUB400.COM](https://pub400.com), the free public IBM i (`PUB400_HOST`/`PUB400_USER`/`PUB400_PASSWORD`; `big_rows` 3,000, one connection at a time). Driver quirks: the `Driver=` value may be at most **35 characters** (`Key value in connection string too long. (30119)` at 36 \u2014 the driver's own installed path is 36, so a DSN-less connection needs the registered name or a short symlink); the libraries resolve their message catalogues and conversion tables under a compiled-in `/opt/ibm/iaccess`, and without that directory every diagnostic degrades to `CWBNL0202 - cwbodmsg.dll` and the real error is lost (root-free route: a `bwrap` mount namespace). Generated ingest DDL spells an Arrow string `VARCHAR(8000) CCSID 1208`, not the `CLOB` the driver's `SQLGetTypeInfo(SQL_LONGVARCHAR)` names (`ddl_string_type_name`, keyed on `SQL_DBMS_NAME` \"DB2/400\"): a CLOB column can be neither array-bound for writing nor bound at all for reading, so every row costs a round trip \u2014 3,000 rows went in at **8 rows/s** and came back at **8 rows/s** against 926-1,070 and 1,636-8,052 as `VARCHAR(8000)`. The width is measured, not chosen: the widest `VARCHAR` the server reports (32,739) is refused in a four-column table (`SQL0101`, Db2 for i's row is at most 32,766 bytes) and describes too wide to bind, which puts the read back on `SQLGetData` \u2014 120 rows/s at `VARCHAR(16000)`, 62 at `VARCHAR(32700)`. Server side: `CommitMode=0` (`*NONE`) is required, because a table created with plain `CREATE TABLE` in a user library is not journaled and cannot be changed under commitment control (`SQL7008 \u2026 not valid for operation`); `Naming=0` with `DefaultLibraries=<user>1`; `SSL=1` (host-server ports 9470-9479) verified as well as plain. The entry's `s` column is `VARCHAR(50) CCSID 1208` because a plain `VARCHAR` takes the job CCSID \u2014 273, single-byte EBCDIC, on this host \u2014 and loses `h\u00e9llo \ud83d\ude80` to substitution characters; `CCSID 1208` is UTF-8 and round-trips it. Unquoted identifiers fold to upper case, `SQL_MAX_IDENTIFIER_LEN` is 18, and `INTEGER`, `DOUBLE`, `VARBINARY(n)`, `DATE`, `TIMESTAMP(6)`, `DECIMAL(10,3)` and `BOOLEAN` are all native 7.5 types needing no tolerance flag. First connect needs a password change PUB400 only offers on a 5250 screen: `ssh -p 2222` refuses an expired profile outright and the client's own `cwbCO_ChangePassword()` is refused by this host (`CWBSY1008 \u2026 rc=400`); ingest 926 rows/s, fetch 8.1k rows/s, ~110 ms network round trip"
+    },
+    {
+      "entry": "iris",
+      "name": "InterSystems IRIS 2026.1 (Community Edition)",
+      "driver": "InterSystems IRIS ODBC 2026.1.0.234 (`libirisodbcuw35.so`, native wire on 1972)",
+      "results": {
+        "linux": {
+          "status": "pass",
+          "detail": null
+        },
+        "macos_arm64": {
+          "status": "not-run",
+          "detail": null
+        },
+        "windows_x64": {
+          "status": "not-run",
+          "detail": null
+        }
+      },
+      "quirks": {
+        "ddl": "CREATE TABLE adbc_t (i INTEGER, f DOUBLE, s VARCHAR(50), b VARBINARY(10), d DATE, ts TIMESTAMP, n NUMERIC(10,3), bo BIT)",
+        "wide_text_rows": 3000
+      },
+      "notes": "first-party driver, lifted out of the server image with `docker cp` and linked against nothing beyond `libstdc++`. The image carries three builds and `libirisodbcuw35.so`, the Unicode driver for unixODBC, is the one this entry uses; the sibling `libirisodbcur6435.so` refuses `SQL_C_WCHAR` on a `VARCHAR` column (`07006`) and is not covered. Driver quirks handled: its `SQL_C_CHAR` conversion turns each half of a surrogate pair into `?` (`h\u00e9llo \ud83d\ude80` reads back `h\u00e9llo ??`) while `SQL_C_WCHAR` is exact, so character columns are read wide (`wide_text`, which is what every driver gets on Windows); `SQLGetTypeInfo(SQL_LONGVARCHAR)` names `LONGVARCHAR`, a character stream, and a parameter array into a stream column never returns (a 1,000-row ingest never came back, the server process waiting in `READ`), so generated ingest DDL names `VARCHAR(3641144)`, the server's long-string limit, although the driver reports 4,096 as the widest `VARCHAR` (`ddl_string_type_name`). Types are all native: `BIT` is the boolean, `NUMERIC(10,3)`, `VARBINARY`, and `TIMESTAMP` keeps microseconds. Also worth knowing: `ASCII()` is described `SQL_SMALLINT` but returns code units up to 65,535, so a value above 32,767 needs a cast to `INTEGER`; a client killed mid-statement leaves its server process holding locks until it is ended from the `%SYS` namespace. Server side: the vendor's own `iris-community` image with `--password-file` (the predefined accounts otherwise keep a default password that the first login must change)"
+    },
+    {
+      "entry": "mimer",
+      "name": "Mimer SQL 11.0.9",
+      "driver": "Mimer ODBC 11.0.9 (`libmimodbc.so`, native wire on 1360)",
+      "results": {
+        "linux": {
+          "status": "pass",
+          "detail": null
+        },
+        "macos_arm64": {
+          "status": "not-run",
+          "detail": null
+        },
+        "windows_x64": {
+          "status": "not-run",
+          "detail": null
+        }
+      },
+      "quirks": {
+        "ddl": "CREATE TABLE adbc_t (i INTEGER, f DOUBLE PRECISION, s NVARCHAR(50), b VARBINARY(10), d DATE, ts TIMESTAMP(6), n DECIMAL(10,3), bo BOOLEAN)",
+        "ident": "str.upper"
+      },
+      "notes": "first-party driver, lifted out of the server image with `docker cp`. **It cannot be used through unixODBC as it stands**, for the same reason as Ingres': it is built with a four-byte `SQLWCHAR` (the platform `wchar_t`) for its wide entry points and its `SQL_C_WCHAR` buffers, unixODBC's is two bytes, and on the first error unixODBC's diagnostic collection overflows its own buffer and the process aborts (`*** stack smashing detected ***` under `SQLExecDirect`; plain `isql` ends the same way; the driver-manager side of it is [lurcher/unixODBC#239](https://github.com/lurcher/unixODBC/issues/239)). Its narrow entry points are correct and complete, so the entry loads it behind a generated ANSI-only forwarding library ([`fixtures/mimer_ansi_shim.c`](../tests/compat/fixtures/mimer_ansi_shim.c), 74 one-jump stubs, written by [`fixtures/gen_ansi_shim.py`](../tests/compat/fixtures/gen_ansi_shim.py), which does the same for any driver library) and unixODBC converts statement text and diagnostics itself. One bridge quirk then carries it: bound buffers still reach the driver untouched, a UTF-16 `SQL_C_WCHAR` parameter is refused (`22029`, *Character string contains illegal Unicode character*), and the narrow path converts with the process locale, so character parameters go as UTF-8 (`wchar_as_utf8`, as for Ingres, Firebird, Virtuoso and Informix). Types are native and need no tolerance flag: `NVARCHAR` (the Unicode string; `VARCHAR` is Latin-1), `BOOLEAN`, `DECIMAL(10,3)`, `VARBINARY`, `TIMESTAMP(6)`. Server side: a Mimer client finds its server by name in a `sqlhosts` file (`MIMER_SQLHOSTS`), not from a host and port in the connection string; `SYSADM` owns no databank and cannot create a table (`-12507`), so the entry runs as its own user with its own databank (`fixtures/setup_mimer.sh`)"
+    },
+    {
+      "entry": "sapase",
+      "name": "SAP ASE 16.0 SP02 (Sybase)",
+      "driver": "FreeTDS 1.3.17 (`libtdsodbc.so`, TDS 5.0)",
+      "results": {
+        "linux": {
+          "status": "pass",
+          "detail": null
+        },
+        "macos_arm64": {
+          "status": "not-run",
+          "detail": null
+        },
+        "windows_x64": {
+          "status": "not-run",
+          "detail": null
+        }
+      },
+      "quirks": {
+        "ddl": "CREATE TABLE adbc_t (i INT NULL, f FLOAT NULL, s UNIVARCHAR(50) NULL, b VARBINARY(10) NULL, d DATE NULL, ts BIGDATETIME NULL, n DECIMAL(10,3) NULL, bo BIT NOT NULL)",
+        "not_null": [
+          "bo"
+        ],
+        "row2_fill": [
+          "bo"
+        ]
+      },
+      "notes": "FreeTDS rather than SAP's own ODBC driver, which is part of an SDK behind a customer login. Driver quirks handled, all keyed on the driver name plus `SQL_DBMS_NAME` `ASE`, so FreeTDS against SQL Server is unaffected: **no parameter arrays** \u2014 FreeTDS sends an array as one batch, ASE refuses a batch that outgrows its procedure cache (701), and FreeTDS then returns `SQL_SUCCESS_WITH_INFO` with no diagnostic record, marks set 0 `SQL_PARAM_ERROR` and set 1 `SQL_PARAM_SUCCESS` although nothing was stored, and processes no further sets; reproduced in plain C from about 3,000 rows of two columns and at 2,000 rows of five, and seen in the matrix as 4,999 rows where 5,000 were ingested, so each row is its own execute (`no_param_arrays`; also the faster path there, 3,783 rows/s against 2,079); **booleans as integers** \u2014 a NULL bound as `SQL_C_BIT` trips an assertion inside FreeTDS (`tds_generic_put`) and aborts the process (`bool_param_as_int`); and ASE's `BIT` cannot be NULL (2718), so generated ingest DDL names `TINYINT` for an Arrow boolean (`ddl_bool_type_name`) and the entry's own `BIT NOT NULL` column carries a value in the all-NULL row. Connection: `TDS_Version=5.0` for the Sybase protocol, `ClientCharset=UTF-8`, and `SET QUOTED_IDENTIFIER ON`, without which a double-quoted name is a string literal (156). Types: columns are `NOT NULL` unless declared `NULL`; `UNIVARCHAR` is the UTF-16 string, `BIGDATETIME` the microsecond timestamp. Server side: the `datagrip/sybase:16.0` image comes up on the single-byte `iso_1` character set, on which the first insert of the emoji fails (2402), and with a 48 MB database whose log fills during the 5,000-row ingest (1105); `fixtures/setup_sapase.sh` switches the server to `utf8` and grows the database"
     }
   ]
 }

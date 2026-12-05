@@ -99,6 +99,9 @@ MySQL-wire warehouse matches `myodbc` and then a server probe narrows it further
 | `exaodbc` | Exasol | `binary_param_as_varchar`, `null_decimal_param_as_char`, `getdata_repair=false` | Exasol has no binary column type and the driver rejects `SQL_C_BINARY` outright (HY003); a NULL parameter described `SQL_DECIMAL` — which every Exasol numeric is — fails with SI002 unless bound as `SQL_C_CHAR`; `SQLGetData` answers `SQL_NO_DATA` on a clipped bound value, so a long column has to stay unbound |
 | `cwbodbc` + `SQL_DBMS_NAME` = `DB2/400…` | IBM Db2 for i (IBM i Access ODBC) | `ddl_string_type_name="VARCHAR(8000) CCSID 1208"` | Its `SQL_LONGVARCHAR` is CLOB, which cannot be array-bound for writing and has no width to bind for reading (8 rows/s each way against 1,070 and 1,636 as VARCHAR); the reported VARCHAR(32739) is refused in a table with three more columns and describes too wide to bind; CCSID 1208 keeps the column UTF-8 |
 | `myodbc` + 4-byte SQLWCHAR | MySQL Connector/ODBC on iODBC (macOS) | `wide_utf16_pairs`, `wchar_as_utf8` | Writes UTF-16 units into 4-byte slots but mangles wide params under `NO_SSPS`; its narrow path is clean UTF-8 |
+| `libirisodbcuw` | InterSystems IRIS | `wide_text`, `ddl_string_type_name="VARCHAR(3641144)"` | Its `SQL_C_CHAR` conversion turns each half of a surrogate pair into `?` while `SQL_C_WCHAR` is exact; its `SQL_LONGVARCHAR` is a character stream on which a parameter array never returns, and the server accepts a `VARCHAR` up to its long-string limit although the driver reports 4,096 |
+| `libmimodbc` (2-byte SQLWCHAR only) | Mimer SQL | `wchar_as_utf8` | Built with a four-byte `SQLWCHAR`, so it runs behind an ANSI-only shim under unixODBC; a UTF-16 `SQL_C_WCHAR` parameter is refused (22029) while its narrow path converts with the process locale, UTF-8 |
+| `libtdsodbc` + `SQL_DBMS_NAME` = `ASE` | SAP ASE (Sybase) through FreeTDS | `no_param_arrays`, `bool_param_as_int`, `ddl_bool_type_name="TINYINT"` | A parameter array is sent as one batch; past the server's procedure cache ASE refuses it (701) and FreeTDS reports set 0 failed and set 1 stored although nothing was; a NULL bound as `SQL_C_BIT` trips an assertion inside FreeTDS; ASE's `BIT` cannot be NULL |
 
 ### Autodetected `sqllen_32bit`
 
@@ -136,7 +139,7 @@ Every field of `OdbcReaderOptions` that acts as a quirk, with its exact meaning.
 
 | Flag | Type | Meaning |
 |---|---|---|
-| `bool_param_as_int` | bool | Bind booleans as an integer described `SQL_INTEGER` (DuckDB, Informix reject `SQL_BIT`). |
+| `bool_param_as_int` | bool | Bind booleans as an integer described `SQL_INTEGER` (DuckDB, Informix reject `SQL_BIT`; FreeTDS aborts on a NULL one against SAP ASE). |
 | `bool_param_as_tinyint` | bool | Bind booleans as an integer described `SQL_TINYINT` (TDengine's one BOOL route). |
 | `bool_param_as_varchar` | bool | Bind booleans as the words `"true"`/`"false"` in a VARCHAR (QuestDB). |
 | `bigint_param_as_string` | bool | Send 64-bit integers as numeric text (Oracle, Virtuoso have no `SQL_C_SBIGINT`). |
@@ -156,6 +159,7 @@ Every field of `OdbcReaderOptions` that acts as a quirk, with its exact meaning.
 | Flag | Type | Meaning |
 |---|---|---|
 | `wchar_as_utf8` | bool | The driver's SQLWCHAR is not UTF-16; use the narrow `SQL_C_CHAR` (UTF-8) path for strings both ways. |
+| `wide_text` | bool | Read `SQL_CHAR`, `SQL_VARCHAR` and `SQL_LONGVARCHAR` columns as `SQL_C_WCHAR` on Linux and macOS too, for a driver whose `SQL_C_CHAR` conversion loses characters (InterSystems IRIS above the BMP). Windows reads every character column this way already. |
 | `wide_utf16_pairs` | bool | (4-byte SQLWCHAR only) The driver puts UTF-16 code units in its wchar_t slots — a non-BMP char is a surrogate pair (MySQL Connector/ODBC on iODBC). |
 | `narrow_params` | bool | Bind string parameters as `SQL_C_CHAR` (UTF-8) even where the wide path is default, including on Windows (Apache Ignite, Informix). |
 | `text_as_binary` | bool | **(Windows)** Read character columns as `SQL_C_BINARY` and take the bytes as UTF-8 (Arrow Flight SQL driver). |
@@ -174,7 +178,8 @@ Every field of `OdbcReaderOptions` that acts as a quirk, with its exact meaning.
 | `ddl_extra_column` | string | An extra column the server fills in itself, appended to ingest DDL (GreptimeDB time index, YDB / Spanner surrogate primary key). |
 | `ddl_table_options` | string | A trailing table-options clause every ingest CREATE TABLE needs (Doris distribution, GreptimeDB append mode). |
 | `ddl_string_as_max_varchar` | bool | Spell an unbounded Arrow string as the widest VARCHAR, not `SQL_LONGVARCHAR` (Db2 `LONG VARCHAR`). |
-| `ddl_string_type_name` | string | A literal DDL type for an unbounded Arrow string (`NVARCHAR(MAX)` for SQL Server, `VARCHAR(8191)` for Firebird, `VARCHAR(32000)` for Altibase, `VARCHAR(8000) CCSID 1208` for Db2 for i). |
+| `ddl_string_type_name` | string | A literal DDL type for an unbounded Arrow string (`NVARCHAR(MAX)` for SQL Server, `VARCHAR(8191)` for Firebird, `VARCHAR(32000)` for Altibase, `VARCHAR(8000) CCSID 1208` for Db2 for i, `VARCHAR(3641144)` for InterSystems IRIS). |
+| `ddl_bool_type_name` | string | A literal DDL type for an Arrow boolean column, overriding the `SQL_BIT` lookup (`TINYINT` on SAP ASE, whose `BIT` cannot be NULL). |
 | `ddl_timestamp_type_name` | string | A literal DDL type for an Arrow timestamp column, overriding what `SQLGetTypeInfo` names first (SAP HANA's `TIMESTAMP`, since it lists whole-second SECONDDATE first). |
 | `fractional_time_type_format` | string | DDL type for a sub-second TIME column, e.g. `"Time64(%d)"`, `"TIME(%d)"`. |
 | `fractional_time_max_digits` | int | Largest fractional-digit count that format accepts (0 = no limit). |

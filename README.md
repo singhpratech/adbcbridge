@@ -76,7 +76,7 @@ Python / R / Go / Rust / Java / C#
  Snowflake · Redshift · SQLite · anything with an ODBC driver
 ```
 
-*(the names above are what ODBC reaches; the 53 actually verified are in
+*(the names above are what ODBC reaches; the 56 actually verified are in
 [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md))*
 
 Native ADBC drivers exist for a handful of databases. The other few hundred ship an ODBC
@@ -87,7 +87,7 @@ you get native speed from the same install.
 
 ## Measured, not claimed
 
-- **53 databases on Linux, 45 on macOS (Apple Silicon), 48 on Windows** pass one
+- **56 databases on Linux, 45 on macOS (Apple Silicon), 48 on Windows** pass one
   workload — types, NULLs, Unicode in parameters and in statement text, bulk ingest,
   batched reads, catalog, error mapping — against a real server or file; every cell that
   is not a pass names its reason. [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md)
@@ -278,7 +278,7 @@ Everything below except the benchmark index lives under [`docs/`](docs/index.md)
 [Building from source and testing](docs/reference/building.md) ·
 [Troubleshooting](docs/TROUBLESHOOTING.md)
 
-**Project** — [Compatibility, 53 databases × 3 operating systems](docs/COMPATIBILITY.md) ([as JSON](docs/compatibility.json)) ·
+**Project** — [Compatibility, 56 databases × 3 operating systems](docs/COMPATIBILITY.md) ([as JSON](docs/compatibility.json)) ·
 [Benchmarks, by OS](bench/README.md) · [Upstream](docs/UPSTREAM.md) ·
 [Roadmap](docs/ROADMAP.md) · [FAQ](docs/community/faq.md) ·
 [Contributing](docs/community/contributing.md) ·
@@ -306,7 +306,7 @@ Everything below except the benchmark index lives under [`docs/`](docs/index.md)
 - [Native delegation](docs/how-it-works/delegation.md): a connection string that names a
   database with a native ADBC driver (PostgreSQL, SQLite, DuckDB, Snowflake, BigQuery,
   Flight SQL) is handed to that driver, when it is installed.
-- Every ODBC driver quirk that the 53 databases needed is detected from the driver's own
+- Every ODBC driver quirk that the 56 databases needed is detected from the driver's own
   name and handled — [driver quirks](docs/reference/quirks.md).
 
 ## Language packages
@@ -349,7 +349,7 @@ Next: a JDBC bridge on the same model — [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Upstream: giving back
 
-Running 53 databases through one driver, 43 of them on three operating systems, finds defects that
+Running 56 databases through one driver, 43 of them on three operating systems, finds defects that
 belong to other projects. They are reported with a reproduction that needs no adbcBridge
 in the stack — [lurcher/unixODBC#239](https://github.com/lurcher/unixODBC/issues/239)
 (the driver manager aborts on the first SQL error from a 4-byte-`SQLWCHAR` driver; the
