@@ -60,13 +60,15 @@ SQL
   wait_ready
 fi
 
+# sysusages.size counts logical pages (16 KB in this image), so the size test is in KB:
+# a database already past 400 MB has been grown and is left alone on a second run.
 docker exec -i "$C" bash -c "$ISQL" <<'SQL' | grep -iE 'msg [0-9]|extending|turned' || true
 use master
 go
 if not exists (select 1 from master..sysdevices where name = 'data2')
   disk init name = 'data2', physname = '/opt/sybase/data/data2.dat', size = '600M'
 go
-if (select sum(size) from master..sysusages where dbid = db_id('testdb')) < 100000
+if (select sum(size) from master..sysusages where dbid = db_id('testdb')) * (@@maxpagesize / 1024) < 400 * 1024
 begin
   alter database testdb on data2 = 300 with override
   alter database testdb log on data2 = 150 with override
