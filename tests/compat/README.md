@@ -7818,6 +7818,13 @@ characters wide, and reads them back whole.
   (2026.2.0.221, from the `iris-driver-distribution` repository of
   `intersystems-community`), unpacked with no install, under Homebrew's unixODBC. The
   library has the same file name there, `libirisodbcuw35.so`, so both quirks apply.
+* Windows x64: the driver is the vendor installer from the same repository
+  (2026.2.0.221, `IRISODBC3564.dll`, registered as `InterSystems IRIS ODBC35`), and
+  `SQL_DRIVER_NAME` is `IrisODBC3564.DLL`. The quirk key also matches `irisodbc35` for
+  that reason. Before it did, generated DDL used the name the Windows driver gives for
+  `SQL_LONGVARCHAR`, `TEXT`, and the 5,000-row array ingest failed
+  `[HY000] (460) [Iris ODBC] General error` or did not return: the same stream-column
+  stall as on Linux. With the key the entry passes unchanged.
 
 ### Clean up
 
@@ -8059,6 +8066,15 @@ arrays, five columns, 2,000 rows.
   (`brew install freetds`; the library is `libtdsodbc.so` there too) against the same
   server image under amd64 emulation. The quirks stay on for 1.6, which loses the row
   the same way (see the driver finding above).
+* Windows x64: the entry passes unchanged with FreeTDS 1.6 (`tdsodbc.dll` from the
+  FreeTDS AppVeyor build of Branch-1_6, registered by hand under `HKLM`; a registration
+  under `HKCU` is not found, `IM002`). The DLL reports `SQL_DRIVER_NAME` `libtdsodbc.so`
+  there as well, so the quirks apply. `setup_sapase.sh` runs as is from Git Bash.
+* The image's lock table is small. On the Windows run, one transaction of about 10,000
+  one-row inserts ended with 1204, *ASE has run out of LOCKS*. The entry's 5,000-row
+  ingest stays under it; `bench/matrix_bench.py` at its default 20,000 rows did not, so
+  the Windows figures were taken at 5,000 rows in and 8,000 out. The server setting
+  behind it is `number of locks`.
 
 ### Clean up
 
