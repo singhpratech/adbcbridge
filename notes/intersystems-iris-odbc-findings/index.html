@@ -68,6 +68,47 @@ driver, and the choice matters here: the sibling <code>libirisodbcur6435.so</cod
 stream. A column-wise parameter array into a stream column never returns: a 1,000-row
 insert of <code>(BIGINT, LONGVARCHAR)</code> never came back, the server process waiting in <code>READ</code>
 for data the driver had not sent. The same array into a <code>VARCHAR</code> column goes in at once.</p>
+<p>A plain ODBC program places it more exactly. What decides is the type the string
+parameter is declared with, not the column:</p>
+<div class="tw" tabindex="0" role="region" aria-label="Table, scrolls sideways"><table>
+<thead>
+<tr>
+<th>parameter declared as</th>
+<th>column</th>
+<th>sets</th>
+<th>result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SQL_LONGVARCHAR</code></td>
+<td><code>LONGVARCHAR</code></td>
+<td>978</td>
+<td><code>SQL_SUCCESS</code> in 0.04 s, 978 rows</td>
+</tr>
+<tr>
+<td><code>SQL_LONGVARCHAR</code></td>
+<td><code>LONGVARCHAR</code></td>
+<td>979</td>
+<td><code>SQLExecDirect</code> does not return</td>
+</tr>
+<tr>
+<td><code>SQL_LONGVARCHAR</code></td>
+<td><code>VARCHAR(100)</code></td>
+<td>979</td>
+<td>does not return</td>
+</tr>
+<tr>
+<td><code>SQL_VARCHAR</code></td>
+<td><code>LONGVARCHAR</code></td>
+<td>5,000</td>
+<td><code>SQL_SUCCESS</code> in 0.14 s, 5,000 rows</td>
+</tr>
+</tbody>
+</table></div>
+<p>The boundary is the same with values of 7 and of 100 characters; with 200-character
+values 1,199 sets still returned. So a program that binds its own parameters has a second
+way out: declare the string parameter <code>SQL_VARCHAR</code>.</p>
 <p>Anything that generates DDL from the driver's type table lands on the stream type for an
 unbounded string, and then hangs on the first bulk load. The way out is to name a
 <code>VARCHAR</code> with a length. The widest <code>VARCHAR</code> the driver reports is 4,096 characters, but
@@ -77,8 +118,11 @@ compatibility run, 3,000 rows went into such a column, one in 250 of them
 9,010 characters wide, and read back whole.</p>
 <h2><code>ASCII()</code> does not fit the type it is described as</h2>
 <p><code>ASCII()</code> is described as <code>SQL_SMALLINT</code> but returns UTF-16 code units, up to 65,535. A
-value above 32,767 does not fit the signed 16-bit integer the column is read as: 55357,
-the high surrogate of the emoji, came back as 0. Cast it to <code>INTEGER</code> in the query.</p>
+value above 32,767 does not fit the signed 16-bit integer the column is read as: for
+55357, the high surrogate of the emoji, the driver refuses a read as <code>SQL_C_SSHORT</code> with</p>
+<pre><code>[HY019] Numeric value out of range
+</code></pre>
+<p>Through adbcBridge the value came back as 0. Cast it to <code>INTEGER</code> in the query.</p>
 <h2>A killed client keeps its locks</h2>
 <p>A client that is killed mid-statement leaves its server process alive and holding its
 locks: a later <code>DROP TABLE</code> waits ten seconds and fails, and <code>CREATE TABLE</code> says the
