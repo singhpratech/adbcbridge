@@ -85,6 +85,9 @@ ROW_OF: dict[str, int] = {
     "altibase": 50,
     "kinetica": 51,
     "ingres": 52,
+    "iris": 53,
+    "mimer": 54,
+    "sapase": 55,
     "ibmi": 10,
 }
 
@@ -129,7 +132,7 @@ def verdict(cell: str) -> tuple[str, str | None]:
         return ("driver-unavailable", bare.split(":", 1)[-1].strip() or None)
     if low.startswith("server not runnable"):
         return ("server-unavailable", bare.split(":", 1)[-1].strip() or None)
-    if low in ("", "-", "\u2014", "n/a"):
+    if low in ("", "-", "\u2014", "n/a") or re.match(r"(not run|pending)\b", low):
         return ("not-run", None)
     return ("other", bare or None)
 
@@ -250,7 +253,7 @@ def main() -> int:
     counts["databases"] = len(databases)
 
     # The guard: the README and the site quote these, and they have drifted before.
-    expected = {"databases": 53, "linux": 53, "macos_arm64": 45, "windows_x64": 48}
+    expected = {"databases": 56, "linux": 56, "macos_arm64": 47, "windows_x64": 48}
     if counts != {**counts, **expected} or any(counts[k] != v for k, v in expected.items()):
         sys.exit(
             "counted %s but this script expects %s -- if the matrix really changed, update "

@@ -775,3 +775,42 @@ services:
     entrypoint: ["sleep", "infinity"]
     mem_limit: 2g
     ports: ["127.0.0.1:21064:21064"]
+  # InterSystems IRIS Community Edition, driven by InterSystems' own ODBC driver
+  # (libirisodbcuw35.so, lifted out of this image with `docker cp` -- see
+  # tests/compat/README.md).  In the "extra" profile, so a plain `up -d` leaves it alone;
+  # start it with
+  #   docker compose -f tests/compat/docker-compose.yml --profile extra up -d iris
+  # --password-file sets the password of the predefined accounts (_SYSTEM among them) at
+  # first start; without it they keep the default "SYS" and the first login is made to
+  # change it.  1972 is the superserver port every xDBC client speaks.  The instance
+  # sizes its global buffers at a quarter of the host's memory unless told otherwise.
+  # The image is the vendor's own; `intersystemsdc/iris-community` on Docker Hub did not
+  # start here (its post-start script fails and the instance shuts down again).
+  iris:
+    profiles: ["extra"]
+    image: containers.intersystems.com/intersystems/iris-community:latest-em
+    command: ["--password-file", "/adbc/iris-password.txt"]
+    volumes: ["./fixtures/iris-password.txt:/adbc/iris-password.txt:ro"]
+    ports: ["127.0.0.1:11972:1972"]
+  # Mimer SQL 11 (the free "Experience" server), driven by Mimer's own ODBC driver
+  # (libmimodbc.so, lifted out of this image with `docker cp`).  In the "extra" profile;
+  # start it with
+  #   docker compose -f tests/compat/docker-compose.yml --profile extra up -d mimer
+  # and then run tests/compat/fixtures/setup_mimer.sh once: SYSADM owns no databank, so
+  # the entry's own user and databank have to be created before a table can be.
+  mimer:
+    profiles: ["extra"]
+    image: mimersql/mimersql_v11.0:latest
+    environment: { MIMER_SYSADM_PASSWORD: Adbc2026 }
+    ports: ["127.0.0.1:11360:1360"]
+  # SAP ASE 16.0 (Sybase), reached with FreeTDS over TDS 5.0 -- SAP's own ODBC driver
+  # is behind a customer login.  In the "extra" profile; start it with
+  #   docker compose -f tests/compat/docker-compose.yml --profile extra up -d sapase
+  # and then run tests/compat/fixtures/setup_sapase.sh once.  The image comes up with the
+  # iso_1 character set, which cannot hold the workload's emoji, and a 48 MB database
+  # whose log fills during the bulk ingest; the script switches the server to utf8 and
+  # grows the database.  sa / myPassword and the database `testdb` are the image's own.
+  sapase:
+    profiles: ["extra"]
+    image: datagrip/sybase:16.0
+    ports: ["127.0.0.1:15005:5000"]

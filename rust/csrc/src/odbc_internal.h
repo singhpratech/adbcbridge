@@ -461,6 +461,13 @@ struct OdbcReaderOptions {
   // binary; measured on Windows with pyodbc).  Binary is the one C type neither the
   // driver manager nor such a driver transcodes.
   bool text_as_binary;
+  // Driver quirk, not Windows: read SQL_CHAR / SQL_VARCHAR / SQL_LONGVARCHAR columns as
+  // SQL_C_WCHAR, as Windows reads every character column, instead of as SQL_C_CHAR.
+  // For a driver whose narrow conversion is lossy and whose wide one is exact: the
+  // InterSystems IRIS driver (libirisodbcuw35.so) stores text as UTF-16 and converts
+  // each half of a surrogate pair to '?' separately on the way to SQL_C_CHAR, so
+  // "héllo 🚀" reads back as "héllo ??", while SQL_C_WCHAR hands the pair through.
+  bool wide_text;
   // Driver quirk, Windows: send statement text through the narrow SQLExecDirect /
   // SQLPrepare entry points as UTF-8 bytes instead of the W ones.  For an ANSI-only
   // driver whose narrow path is UTF-8 (Apache Ignite): the Windows driver manager maps
@@ -604,6 +611,12 @@ struct OdbcReaderOptions {
   // NVARCHAR(MAX), and a 100,000-row read 859,215 rows/s against 3,172,747 (medians of
   // 5, interleaved).
   const char* ddl_string_type_name;
+  // Driver quirk: the literal DDL type to give an Arrow boolean column, for a server
+  // whose boolean type cannot hold NULL.  SAP ASE's BIT is always NOT NULL -- a CREATE
+  // TABLE naming a nullable BIT column is refused with 2718, "can't specify Null values
+  // on a column of type BIT" -- while an Arrow boolean column is nullable, so generated
+  // ingest DDL asks for TINYINT (0/1, nullable) there instead.
+  const char* ddl_bool_type_name;
   // Driver quirk: the literal DDL type to give an Arrow timestamp column, for a driver
   // whose SQLGetTypeInfo(SQL_TYPE_TIMESTAMP) names a whole-second type in its first row
   // -- the row generated ingest DDL reads -- and its sub-second type only further down.

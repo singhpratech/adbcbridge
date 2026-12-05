@@ -3126,7 +3126,13 @@ static AdbcStatusCode ColumnTypeSql(SQLHDBC hdbc, const struct OdbcReaderOptions
               out, out_size)
 #define CHAIN(fallback, ...) CHAIN_P(&(const struct TypeParams){0}, fallback, __VA_ARGS__)
   switch (sv->type) {
-    case NANOARROW_TYPE_BOOL: CHAIN("BOOLEAN", SQL_BIT, SQL_TINYINT, SQL_SMALLINT); break;
+    case NANOARROW_TYPE_BOOL:
+      if (opts->ddl_bool_type_name) {  // see OdbcReaderOptions::ddl_bool_type_name
+        snprintf(out, out_size, "%s", opts->ddl_bool_type_name);
+        break;
+      }
+      CHAIN("BOOLEAN", SQL_BIT, SQL_TINYINT, SQL_SMALLINT);
+      break;
     case NANOARROW_TYPE_INT8: case NANOARROW_TYPE_UINT8:
     case NANOARROW_TYPE_INT16: CHAIN("SMALLINT", SQL_SMALLINT, SQL_INTEGER); break;
     case NANOARROW_TYPE_UINT16:

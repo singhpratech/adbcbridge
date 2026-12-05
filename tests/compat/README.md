@@ -7732,3 +7732,330 @@ The database lives in the container's own filesystem, so removing the container 
 it and `setup_ingres.sh` starts over on the next one. The host-side client installation
 under `~/odbc-drivers/ingres` is independent of it; `ingstop` there stops the two local
 daemons.
+
+## InterSystems IRIS 2026.1 (Community Edition)
+
+IRIS with InterSystems' own ODBC driver, over the superserver port (1972) that every
+xDBC client of IRIS speaks. The Community Edition image needs no licence key and no
+login to pull.
+
+```sh
+docker compose -f tests/compat/docker-compose.yml --profile extra up -d iris
+```
+
+The service passes `--password-file` so that the predefined accounts (`_SYSTEM` among
+them) get the password the entry uses; without it they keep the default `SYS` and the
+first login is made to change it. The image is the vendor's own,
+`containers.intersystems.com/intersystems/iris-community:latest-em`.
+`intersystemsdc/iris-community` on Docker Hub did not stay up here: its post-start script
+fails and the instance shuts itself down again.
+
+### Driver
+
+The driver ships inside the server image; copy it out:
+
+```sh
+mkdir -p ~/odbc-drivers/iris
+docker cp compat-iris-1:/usr/irissys/bin/libirisodbcuw35.so ~/odbc-drivers/iris/
+export IRIS_ODBC_DRIVER=$HOME/odbc-drivers/iris/libirisodbcuw35.so
+```
+
+It links against the system `libstdc++`, `libgcc_s` and `libm` and nothing else. The
+image carries three builds, and **`libirisodbcuw35.so` is the one to use**: the Unicode
+driver for unixODBC, with a two-byte `SQLWCHAR`. `libirisodbcur6435.so` refuses
+`SQL_C_WCHAR` on a `VARCHAR` column outright (`07006`), and the bridge needs exactly that
+conversion here (below).
+
+### Run the entry
+
+```sh
+ADBC_ODBC_DRIVER=$PWD/build/libadbc_driver_odbc.so python tests/compat/test_matrix.py iris
+# iris      PASS  (InterSystems IRIS (via ODBC) InterSystems IRIS Version 2026.1.0.234 xDBC Protocol Version 69)
+```
+
+`SQL_DRIVER_NAME` is `libirisodbcuw35.so` (driver version `2026.1.0.234.1`), which is
+what the bridge quirks key on.
+
+### Bridge quirk 1: character columns are read wide
+
+The driver's `SQL_C_CHAR` conversion handles the Basic Multilingual Plane and nothing
+above it: each half of a surrogate pair becomes `?`, so `héllo 🚀` reads back as
+`héllo ??`. `SQL_C_WCHAR` returns the same value exactly. The bridge therefore binds
+`CHAR`, `VARCHAR` and `LONGVARCHAR` columns of this driver as `SQL_C_WCHAR`
+(`wide_text` in `struct OdbcReaderOptions`), which is what it does for every driver on
+Windows and for none other on Linux.
+
+### Bridge quirk 2: generated ingest DDL names `VARCHAR(3641144)`
+
+`SQLGetTypeInfo(SQL_LONGVARCHAR)` names `LONGVARCHAR`, which IRIS stores as a character
+stream, and a parameter array into a stream column never returns: a 1,000-row ingest of
+`(BIGINT, LONGVARCHAR)` never came back, the server process waiting in `READ` for
+data the driver had not sent. The same arrays into a `VARCHAR` column go in at once. The
+widest `VARCHAR` the driver reports is 4,096 characters, but the server accepts any
+length up to its long-string limit of 3,641,144 characters, so the DDL that `adbc_ingest`
+generates for an Arrow string column asks for that (`ddl_string_type_name`). The entry's
+`wide_text_rows` check ingests 3,000 rows into such a column, one in 250 of them 9,010
+characters wide, and reads them back whole.
+
+### Other things worth knowing
+
+* `ASCII()` is described as `SQL_SMALLINT` but returns UTF-16 code units, up to 65,535.
+  A value above 32,767 does not fit the int16 the column is read as (55357, the high
+  surrogate of the emoji, came back as 0). Cast it to `INTEGER` in the query.
+* A client that is killed mid-statement leaves its server process alive and holding its
+  locks: a later `DROP TABLE` waits ten seconds and fails, and `CREATE TABLE` says the
+  table exists. List the processes with `^%SS` in the `%SYS` namespace and end the stale
+  ones:
+
+  ```sh
+  docker exec compat-iris-1 bash -c 'echo "d ^%SS" | iris session IRIS -U %SYS'
+  docker exec compat-iris-1 bash -c \
+    "printf 'w \$SYSTEM.Process.Terminate(<pid>),!\nh\n' | iris session IRIS -U %SYS"
+  ```
+* The instance sizes its global buffers from the host's memory; the idle container used
+  about 830 MB here.
+* macOS arm64: the entry passes unchanged with InterSystems' macOS ODBC tarball
+  (2026.2.0.221, from the `iris-driver-distribution` repository of
+  `intersystems-community`), unpacked with no install, under Homebrew's unixODBC. The
+  library has the same file name there, `libirisodbcuw35.so`, so both quirks apply.
+
+### Clean up
+
+```sh
+docker compose -f tests/compat/docker-compose.yml --profile extra down iris
+```
+
+## Mimer SQL 11.0
+
+Mimer SQL with Mimer's own ODBC driver, `libmimodbc.so`, over Mimer's native protocol on
+port 1360. The server image is the free one Mimer publishes on Docker Hub.
+
+```sh
+docker compose -f tests/compat/docker-compose.yml --profile extra up -d mimer
+tests/compat/fixtures/setup_mimer.sh
+# setup_mimer.sh: user ADBC and databank ADBCBANK are in place
+```
+
+The image creates the database `mimerdb` with `SYSADM` as its only ident, and `SYSADM`
+owns no databank, so its first `CREATE TABLE` is refused:
+
+```
+-12507  SYSADM does not have any databank available (see CREATE DATABANK)
+```
+
+`setup_mimer.sh` creates the user `ADBC`, grants it the right to create a databank and
+has it create one. The entry connects as that user.
+
+### Driver
+
+The driver and the libraries it loads are in the server image:
+
+```sh
+mkdir -p ~/odbc-drivers/mimer
+docker cp compat-mimer-1:/opt/mimersqlsrv1109-11.0.9G/lib ~/odbc-drivers/mimer/lib
+cat > ~/odbc-drivers/mimer/sqlhosts <<'SQLHOSTS'
+DEFAULT:
+   mimerdb
+LOCAL:
+REMOTE:
+   mimerdb   127.0.0.1   tcp   ''   11360
+SQLHOSTS
+export MIMER_SQLHOSTS=$HOME/odbc-drivers/mimer/sqlhosts
+export LD_LIBRARY_PATH=$HOME/odbc-drivers/mimer/lib:$LD_LIBRARY_PATH
+```
+
+A Mimer client finds its server by database name in a `sqlhosts` file, not from a host
+and port in the connection string. `MIMER_SQLHOSTS` names the file; the `REMOTE` line
+maps `mimerdb` to the port the compose service publishes.
+
+### Driver quirk: four-byte `SQLWCHAR`
+
+`libmimodbc.so` is built with a four-byte `SQLWCHAR`, the platform `wchar_t`, for its
+wide entry points and for `SQL_C_WCHAR` buffers alike. unixODBC's `SQLWCHAR` is two
+bytes, and unixODBC sends every call through the wide entry points as soon as it finds
+`SQLConnectW` in a driver. Loaded directly, the driver misreads every wide string, and
+the first error ends the process: unixODBC collects the diagnostic with `SQLGetDiagRecW`,
+the driver writes a five-character SQLSTATE as 24 bytes into unixODBC's 12-byte buffer,
+and the stack protector aborts (`*** stack smashing detected ***` under
+`SQLExecDirect`). Plain `isql` ends the same way, and pyodbc cannot connect at all,
+because the connection string's keys do not survive the wide path.
+
+The driver's narrow entry points are correct and complete, so the entry loads it behind
+an ANSI-only forwarding library, the same construction the Ingres entry uses:
+
+```sh
+gcc -shared -fPIC -O2 -o ~/odbc-drivers/mimer/libmimer_ansi.so \
+    tests/compat/fixtures/mimer_ansi_shim.c -ldl
+export MIMER_ODBC_DRIVER=$HOME/odbc-drivers/mimer/libmimer_ansi.so
+export MIMER_REAL_ODBC_DRIVER=$HOME/odbc-drivers/mimer/lib/libmimodbc.so
+```
+
+[`fixtures/mimer_ansi_shim.c`](fixtures/mimer_ansi_shim.c) holds 74 stubs, one per
+narrow `SQL*` symbol the driver exports, each a single indirect jump to the real
+function. With no `SQLConnectW` to find, unixODBC classifies the shim as an ANSI driver
+and does the UCS-2 to UTF-8 conversion of statement text and diagnostics itself. The
+file is generated by [`fixtures/gen_ansi_shim.py`](fixtures/gen_ansi_shim.py), which
+takes any driver library and writes the shim for it:
+
+```sh
+python3 tests/compat/fixtures/gen_ansi_shim.py mimer MIMER_REAL_ODBC_DRIVER libmimodbc.so \
+    ~/odbc-drivers/mimer/lib/libmimodbc.so > tests/compat/fixtures/mimer_ansi_shim.c
+```
+
+The shim opens the real driver with `RTLD_LOCAL`. Opened globally, its `SQL*` symbols
+interpose on every driver loaded after it in the same process: FreeTDS's internal call
+to `SQLDriverConnect` landed in Mimer's. x86-64 System V only.
+
+### Run the entry
+
+```sh
+ADBC_ODBC_DRIVER=$PWD/build/libadbc_driver_odbc.so python tests/compat/test_matrix.py mimer
+# mimer     PASS  (Mimer SQL (via ODBC) 11.00.0009 Mimer SQL 11.0.9)
+```
+
+`SQL_DRIVER_NAME` is `libmimodbc.so`, the real driver's: the shim forwards `SQLGetInfo`.
+
+### Bridge quirk: character parameters go as UTF-8
+
+Behind the shim unixODBC converts statement text, but it passes bound buffers through
+untouched, so a UTF-16 `SQL_C_WCHAR` parameter reaches a driver that expects four-byte
+characters and is refused:
+
+```
+22029  Character string contains illegal Unicode character
+```
+
+The driver's narrow path converts with the process locale, which is UTF-8 on any current
+Linux, and stores and reads `héllo 🚀` unchanged in an `NVARCHAR` column. Character
+parameters therefore go as `SQL_C_CHAR` (`wchar_as_utf8`, as for Ingres, Firebird,
+Virtuoso and Informix). The quirk is compiled in only where `SQLWCHAR` is narrower than
+four bytes.
+
+### Entry notes
+
+* `NVARCHAR` is Mimer's Unicode string and `VARCHAR` is Latin-1, so `s` is an
+  `NVARCHAR(50)`. `BOOLEAN`, `DECIMAL(10,3)`, `VARBINARY` and `TIMESTAMP(6)` are native
+  and the entry needs no tolerance flag.
+* Unquoted identifiers fold to upper case (`ident=str.upper`).
+
+### Clean up
+
+```sh
+docker compose -f tests/compat/docker-compose.yml --profile extra down mimer
+```
+
+## SAP ASE 16.0 (Sybase) through FreeTDS
+
+SAP Adaptive Server Enterprise, reached with FreeTDS's ODBC driver over TDS 5.0, the
+Sybase dialect of the protocol. SAP's own ODBC driver is part of the ASE SDK, which sits
+behind a customer login, so FreeTDS is the driver anyone can install and it is the one
+this entry tests. The server image is `datagrip/sybase:16.0` (ASE 16.0 SP02 PL02), which
+pulls without a login.
+
+```sh
+docker compose -f tests/compat/docker-compose.yml --profile extra up -d sapase
+docker logs -f compat-sapase-1          # wait for "SYBASE INITIALIZED"
+tests/compat/fixtures/setup_sapase.sh   # about two minutes, restarts the container twice
+# setup_sapase.sh: character set utf8, testdb grown, log truncation on
+```
+
+`setup_sapase.sh` does two things the image needs before the workload can run:
+
+* **Character set.** The server comes up on `iso_1`, a single-byte character set. A
+  `UNIVARCHAR` column would hold the workload's emoji, but statement text and parameters
+  are converted to the server's character set first, and the first insert fails with
+  2402, *Error converting characters into server's character set*. The script loads the
+  `utf8` sort order with `charset`, sets `default character set id` to 190 and
+  `default sortorder id` to 50 (binary), and restarts the container twice: the first
+  start after the change rebuilds the system indexes and shuts the server down by
+  itself, the second one runs.
+* **Database size.** `testdb` is 48 MB, data and log together, and the 5,000-row ingest
+  fills the log (1105, *Can't allocate space for object 'syslogs'*). The script adds a
+  600 MB device, extends the database by 300 MB of data and 150 MB of log, and turns on
+  `trunc log on chkpt`.
+
+`sa` / `myPassword` and the database `testdb` are the image's own.
+
+### Driver
+
+Any FreeTDS build with ODBC support will do. On Ubuntu the packages unpack without root:
+
+```sh
+mkdir -p ~/odbc-drivers/freetds && cd ~/odbc-drivers/freetds
+apt-get download tdsodbc freetds-common
+for d in *.deb; do dpkg -x "$d" ex; done
+export SAPASE_ODBC_DRIVER=$PWD/ex/usr/lib/x86_64-linux-gnu/odbc/libtdsodbc.so
+```
+
+The run here used FreeTDS 1.3.17. The entry needs no `freetds.conf`: server, port and
+protocol version are all in the connection string. `TDS_Version=5.0` selects the Sybase
+protocol (FreeTDS otherwise starts with a SQL Server one) and `ClientCharset=UTF-8`
+makes it convert to and from the server's `utf8`.
+
+### Run the entry
+
+```sh
+ADBC_ODBC_DRIVER=$PWD/build/libadbc_driver_odbc.so python tests/compat/test_matrix.py sapase
+# sapase    PASS  (ASE (via ODBC) 16.00.0512)
+```
+
+`SQL_DRIVER_NAME` is `libtdsodbc.so` and `SQL_DBMS_NAME` is `ASE`. The bridge quirks
+below apply only when both match, so FreeTDS against SQL Server is unaffected.
+
+### Driver finding: a parameter array past the procedure cache loses a row without an error
+
+FreeTDS sends a whole parameter array to ASE as one batch. Once that batch outgrows the
+server's procedure cache, ASE refuses it with 701 (*There is not enough procedure cache
+to run this procedure, trigger, or SQL batch*). FreeTDS then returns
+`SQL_SUCCESS_WITH_INFO` with no diagnostic record, marks parameter set 0
+`SQL_PARAM_ERROR` and set 1 `SQL_PARAM_SUCCESS`, and processes no further sets. Nothing
+was stored, so the set reported as successful is lost.
+
+Measured on a stock ASE 16.0 SP02 configuration with a plain C program, no adbcBridge and
+no pyodbc in the picture: it happens from about 3,000 rows of two columns and already at
+2,000 rows of five. In the matrix it showed as 4,999 rows where 5,000 were ingested.
+
+That is FreeTDS 1.3.17. FreeTDS 1.6 (Homebrew on macOS arm64, the same server image),
+measured with the same kind of program, behaves the same at the same sizes: two columns
+store 2,000 sets and nothing at 3,000, five columns store 1,000 and nothing at 2,000. The
+one difference is a diagnostic record, `42000` with native error 701, where 1.3.17 gives
+none. The return code is still `SQL_SUCCESS_WITH_INFO`, set 0 is `SQL_PARAM_ERROR`, set 1
+`SQL_PARAM_SUCCESS`, and the later sets are never written.
+
+The bridge therefore does not use parameter arrays with this driver and server
+(`no_param_arrays`): each row is its own execute, and an error on any row is reported for
+that row. It was also the faster path there: 3,783 rows/s against 2,079 rows/s for
+arrays, five columns, 2,000 rows.
+
+### Bridge quirks for booleans
+
+* **`BIT` cannot be NULL.** ASE refuses a nullable `BIT` column in DDL (2718, *Column
+  'bo' -- Can't specify Nulls on a column of type BIT*). The DDL that `adbc_ingest`
+  generates for an Arrow boolean column therefore names `TINYINT` on ASE
+  (`ddl_bool_type_name`), which reads back as an integer. The entry's own table keeps a
+  `BIT NOT NULL` column, and its all-NULL second row carries row 1's value there
+  (`row2_fill`, `not_null`).
+* **A NULL bound as `SQL_C_BIT` aborts the process.** TDS 5.0 has no nullable bit, and a
+  NULL parameter of that type trips an assertion inside FreeTDS (`tds_generic_put`,
+  `curcol->column_varint_size`). Boolean parameters go as integers instead
+  (`bool_param_as_int`, as for DuckDB).
+
+### Entry notes
+
+* ASE columns are `NOT NULL` unless the DDL says `NULL`, hence the explicit `NULL` on
+  every column but `bo`.
+* `UNIVARCHAR` is the UTF-16 string type and `BIGDATETIME` the microsecond timestamp;
+  `DATETIME` stops at 1/300 of a second.
+* The entry's `setup` runs `SET QUOTED_IDENTIFIER ON`. Without it ASE reads a
+  double-quoted name as a string literal, and the quoted identifiers of generated DDL
+  are a syntax error (156).
+* macOS arm64: the entry passes unchanged with Homebrew's FreeTDS 1.6
+  (`brew install freetds`; the library is `libtdsodbc.so` there too) against the same
+  server image under amd64 emulation. The quirks stay on for 1.6, which loses the row
+  the same way (see the driver finding above).
+
+### Clean up
+
+```sh
+docker compose -f tests/compat/docker-compose.yml --profile extra down sapase
+```

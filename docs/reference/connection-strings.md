@@ -64,7 +64,7 @@ overrides individual keywords.
 ## The compatibility templates
 
 The templates below are the exact connection strings adbcBridge's compatibility
-matrix (`tests/compat/test_matrix.py`) uses for each database, one per entry, 53
+matrix (`tests/compat/test_matrix.py`) uses for each database, one per entry, 56
 in total. In them:
 
 - **`{drv}`** is the path to that database's vendor ODBC driver `.so`/`.dll`. In
@@ -249,6 +249,9 @@ file path.
 | Altibase | Altibase ODBC (`libaltibase_odbc-64bit-ul64.so`) | `Driver={drv};Server=127.0.0.1;Port=20300;User=sys;Password=manager;NLS_USE=UTF8;` |
 | Kinetica | Kinetica ODBC (`libKineticaODBC.so`) | `Driver={drv};URL=http://127.0.0.1:29191;UID=admin;PWD=admin;` |
 | Actian Ingres | Ingres ODBC (`libiiodbcdriver.1.so`) | `Driver={drv};Server=adbcing;Database=adbc;UID=ingres;PWD=adbc;ServerType=INGRES;` |
+| InterSystems IRIS | InterSystems IRIS ODBC (`libirisodbcuw35.so`) | `Driver={drv};Server=127.0.0.1;Port=11972;Database=USER;UID=_SYSTEM;PWD=Adbc2026;` |
+| Mimer SQL | Mimer ODBC (`libmimodbc.so`) | `Driver={drv};Database=mimerdb;UID=ADBC;PWD=Adbc2026;` |
+| SAP ASE (Sybase) | FreeTDS (`libtdsodbc.so`) | `Driver={drv};Server=127.0.0.1;Port=15005;TDS_Version=5.0;Database=testdb;UID=sa;PWD=myPassword;ClientCharset=UTF-8;` |
 | IBM Db2 for i | IBM i Access ODBC (`libcwbodbc.so`) | `Driver={drv};System=<host>;UID=<user>;PWD=<password>;SSL=1;Naming=0;CommitMode=0;DefaultLibraries=<library>;` |
 
 Per-database notes:
@@ -276,6 +279,16 @@ Per-database notes:
 - **Ingres** names a virtual node (`Server=`) that the Ingres client configuration
   maps to the host, plus `ServerType=INGRES`; the matrix reaches the driver through
   an ANSI shim under unixODBC (see the compatibility test README).
+- **InterSystems IRIS** takes `Server=`, `Port=` (the superserver port) and the
+  namespace in `Database=`. Use the Unicode driver for unixODBC,
+  `libirisodbcuw35.so`.
+- **Mimer SQL** has no host or port in the connection string: `Database=` is a
+  name the Mimer client looks up in its `sqlhosts` file, which the
+  `MIMER_SQLHOSTS` environment variable points at. The matrix reaches the driver
+  through an ANSI shim under unixODBC, as it does for Ingres.
+- **SAP ASE** through FreeTDS needs `TDS_Version=5.0`, the Sybase dialect of the
+  protocol, and `ClientCharset=UTF-8`; the matrix also runs
+  `SET QUOTED_IDENTIFIER ON` after connecting.
 - **Db2 for i** is the one remote entry: `System=` is the IBM i host, `SSL=1`
   turns on TLS, `Naming=0` selects SQL naming, `CommitMode=0` autocommit, and
   `DefaultLibraries=` the library the workload creates its tables in. The matrix
