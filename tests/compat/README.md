@@ -7818,6 +7818,13 @@ characters wide, and reads them back whole.
   (2026.2.0.221, from the `iris-driver-distribution` repository of
   `intersystems-community`), unpacked with no install, under Homebrew's unixODBC. The
   library has the same file name there, `libirisodbcuw35.so`, so both quirks apply.
+* Windows x64: the driver is the vendor installer from the same repository
+  (2026.2.0.221, `IRISODBC3564.dll`, registered as `InterSystems IRIS ODBC35`), and
+  `SQL_DRIVER_NAME` is `IrisODBC3564.DLL`. The quirk key also matches `irisodbc35` for
+  that reason. Before it did, generated DDL used the name the Windows driver gives for
+  `SQL_LONGVARCHAR`, `TEXT`, and the 5,000-row array ingest failed
+  `[HY000] (460) [Iris ODBC] General error` or did not return: the same stream-column
+  stall as on Linux. With the key the entry passes unchanged.
 
 ### Clean up
 
@@ -8002,12 +8009,12 @@ ADBC_ODBC_DRIVER=$PWD/build/libadbc_driver_odbc.so python tests/compat/test_matr
 `SQL_DRIVER_NAME` is `libtdsodbc.so` and `SQL_DBMS_NAME` is `ASE`. The bridge quirks
 below apply only when both match, so FreeTDS against SQL Server is unaffected.
 
-### Driver finding: a parameter array past the procedure cache loses a row without an error
+### Driver finding: a parameter array past the procedure cache reports a row stored that was not
 
 FreeTDS sends a whole parameter array to ASE as one batch. Once that batch outgrows the
 server's procedure cache, ASE refuses it with 701 (*There is not enough procedure cache
 to run this procedure, trigger, or SQL batch*). FreeTDS then returns
-`SQL_SUCCESS_WITH_INFO` with no diagnostic record, marks parameter set 0
+`SQL_SUCCESS_WITH_INFO` with the 701 diagnostic record, marks parameter set 0
 `SQL_PARAM_ERROR` and set 1 `SQL_PARAM_SUCCESS`, and processes no further sets. Nothing
 was stored, so the set reported as successful is lost.
 
@@ -8015,12 +8022,18 @@ Measured on a stock ASE 16.0 SP02 configuration with a plain C program, no adbcB
 no pyodbc in the picture: it happens from about 3,000 rows of two columns and already at
 2,000 rows of five. In the matrix it showed as 4,999 rows where 5,000 were ingested.
 
-That is FreeTDS 1.3.17. FreeTDS 1.6 (Homebrew on macOS arm64, the same server image),
-measured with the same kind of program, behaves the same at the same sizes: two columns
-store 2,000 sets and nothing at 3,000, five columns store 1,000 and nothing at 2,000. The
-one difference is a diagnostic record, `42000` with native error 701, where 1.3.17 gives
-none. The return code is still `SQL_SUCCESS_WITH_INFO`, set 0 is `SQL_PARAM_ERROR`, set 1
-`SQL_PARAM_SUCCESS`, and the later sets are never written.
+That is FreeTDS 1.3.17. FreeTDS 1.6 (Homebrew on macOS arm64, the same server image) and
+a build of FreeTDS master (886e304c8, Linux), measured with the same kind of program,
+behave the same at the same sizes: two columns store 2,000 sets and nothing at 3,000, five
+columns store 1,000 and nothing at 2,000. In every case the return code is
+`SQL_SUCCESS_WITH_INFO` with one diagnostic record (`42000`, native error 701), set 0 is
+`SQL_PARAM_ERROR`, set 1 `SQL_PARAM_SUCCESS`, and the later sets are never written.
+
+The procedure cache is one way to get there, not the only one: ASE aborts a whole batch
+at the first error and answers with a single `DONE`, and FreeTDS marks the set after the
+last answer as successful. An `INSERT` whose first set overflows a `TINYINT` column gives
+the same two statuses. A fix is proposed upstream as
+[FreeTDS/freetds#757](https://github.com/FreeTDS/freetds/pull/757).
 
 The bridge therefore does not use parameter arrays with this driver and server
 (`no_param_arrays`): each row is its own execute, and an error on any row is reported for
@@ -8053,6 +8066,15 @@ arrays, five columns, 2,000 rows.
   (`brew install freetds`; the library is `libtdsodbc.so` there too) against the same
   server image under amd64 emulation. The quirks stay on for 1.6, which loses the row
   the same way (see the driver finding above).
+* Windows x64: the entry passes unchanged with FreeTDS 1.6 (`tdsodbc.dll` from the
+  FreeTDS AppVeyor build of Branch-1_6, registered by hand under `HKLM`; a registration
+  under `HKCU` is not found, `IM002`). The DLL reports `SQL_DRIVER_NAME` `libtdsodbc.so`
+  there as well, so the quirks apply. `setup_sapase.sh` runs as is from Git Bash.
+* The image's lock table is small. On the Windows run, one transaction of about 10,000
+  one-row inserts ended with 1204, *ASE has run out of LOCKS*. The entry's 5,000-row
+  ingest stays under it; `bench/matrix_bench.py` at its default 20,000 rows did not, so
+  the Windows figures were taken at 5,000 rows in and 8,000 out. The server setting
+  behind it is `number of locks`.
 
 ### Clean up
 
