@@ -75,7 +75,7 @@ that a *shared* library defines:
 readelf -r <driver.so> | grep R_X86_64_TPOFF64
 ```
 
-Of the 24 distinct ODBC driver libraries in this repository's compatibility
+Of the 27 distinct ODBC driver libraries in this repository's compatibility
 matrix, exactly one has any:
 
 | Driver library | Affected | After `import pyarrow` |
@@ -104,6 +104,9 @@ matrix, exactly one has any:
 | Kinetica (`libKineticaODBC.so`) | no | loads |
 | Actian Ingres (`libiiodbcdriver.1.so`) | no | loads |
 | IBM i Access (`libcwbodbc.so`) | no | loads |
+| InterSystems IRIS (`libirisodbcuw35.so`) | no | loads |
+| Mimer SQL (`libmimodbc.so`) | no | loads |
+| FreeTDS (`libtdsodbc.so`) | no | loads |
 
 The one affected library is shared by twelve matrix entries, because every
 MySQL-wire database is driven through it: MySQL, TiDB, Dolt, Doris, StarRocks,
