@@ -770,6 +770,36 @@ static void OdbcDetectQuirks(struct OdbcConnection* conn) {
                            engines, sizeof(engines));
     if (engines[0] != '\0' && engines[0] != '0') conn->reader_opts.ansi_ddl_type_names = true;
   }
+  if (strstr((const char*)name, "libirisodbcuw")) {
+    // InterSystems IRIS, the Unicode driver for unixODBC (SQL_DRIVER_NAME
+    // "libirisodbcuw35.so").  Its SQL_C_CHAR conversion turns each half of a surrogate
+    // pair into '?' ("héllo 🚀" reads as "héllo ??") while SQL_C_WCHAR is exact, so read
+    // character columns wide.  See OdbcReaderOptions::wide_text.  (The sibling
+    // libirisodbcur6435.so refuses SQL_C_WCHAR on a VARCHAR column outright, 07006, so
+    // it is not covered and tests/compat/README.md points at this one.)
+    conn->reader_opts.wide_text = true;
+    // SQLGetTypeInfo(SQL_LONGVARCHAR) names LONGVARCHAR, which IRIS stores as a character
+    // stream (a LOB), and a parameter array into a stream column stalls: a 1,000-row
+    // ingest of (BIGINT, LONGVARCHAR) never returned, the server process waiting in READ
+    // for data the driver never sent, while the same arrays into a VARCHAR column go in
+    // at once.  The widest VARCHAR the driver reports is 4,096 characters, but the server
+    // takes any length up to its long-string limit, 3,641,144 characters, so generated
+    // ingest DDL asks for that.  See ddl_string_type_name.
+    conn->reader_opts.ddl_string_type_name = "VARCHAR(3641144)";
+  }
+  if (strstr((const char*)name, "libmimodbc") && sizeof(SQLWCHAR) < 4) {
+    // Mimer SQL's Linux driver (libmimodbc.so, SQL_DRIVER_NAME "libmimodbc.so") is built
+    // with a four-byte SQLWCHAR -- the platform wchar_t -- for its wide entry points and
+    // for SQL_C_WCHAR buffers alike, while unixODBC's SQLWCHAR is two bytes.  Loaded as
+    // is, every wide call is misread, and unixODBC's own diagnostic collection overflows
+    // its stack (SQLGetDiagRecW writes a 24-byte SQLSTATE into a 12-byte buffer), so it
+    // has to be registered behind an ANSI-only shim (tests/compat/README.md).  unixODBC
+    // then converts statement text and diagnostics itself, but passes bound buffers
+    // through untouched: a UTF-16 SQL_C_WCHAR parameter is refused with 22029 "Character
+    // string contains illegal Unicode character".  Its narrow path converts with the
+    // process locale (mbstowcs), which is UTF-8 on any current Linux, so use that.
+    conn->reader_opts.wchar_as_utf8 = true;
+  }
   // The same driver answers SQL_DRIVER_NAME "OdbcFb" on Linux and "FirebirdODBC" on
   // Windows (the DLL's name there); match both, or the Windows build binds parameter
   // arrays the driver silently executes one set of (found on Windows).
@@ -1350,6 +1380,32 @@ static void OdbcDetectQuirks(struct OdbcConnection* conn) {
     // Server 2005 and that cannot be sorted, grouped, de-duplicated or compared.
     // See ddl_string_type_name.
     conn->reader_opts.ddl_string_type_name = "NVARCHAR(MAX)";
+  }
+  if (strstr((const char*)name, "libtdsodbc")) {
+    // FreeTDS reaches both SQL Server and SAP ASE; only ASE (SQL_DBMS_NAME "ASE") needs
+    // this.  Its BIT cannot be NULL, so generated ingest DDL spells an Arrow boolean
+    // TINYINT there.  See ddl_bool_type_name.
+    SQLCHAR dbms[64] = {0};
+    SQLSMALLINT dbms_len = 0;
+    if (SQL_SUCCEEDED(SQLGetInfo(conn->hdbc, SQL_DBMS_NAME, dbms, sizeof(dbms), &dbms_len)) &&
+        strcmp((const char*)dbms, "ASE") == 0) {
+      conn->reader_opts.ddl_bool_type_name = "TINYINT";
+      // No parameter arrays.  FreeTDS 1.3 sends a whole array to ASE as one batch, and
+      // once that batch outgrows the server's procedure cache ASE refuses it with 701
+      // ("not enough procedure cache to run this ... SQL batch").  FreeTDS then answers
+      // SQL_SUCCESS_WITH_INFO with no diagnostic record, marks set 0 SQL_PARAM_ERROR and
+      // set 1 SQL_PARAM_SUCCESS although nothing was stored, and processes no further
+      // sets -- so set 1 is lost without a trace.  Measured on ASE 16.0 SP02 with a stock
+      // configuration: two columns from about 3,000 rows, five columns already at 2,000.
+      // One execute per row was also faster there (3,783 rows/s against 2,079 for
+      // arrays, five columns, 2,000 rows).
+      conn->reader_opts.no_param_arrays = true;
+      // And booleans as integers: TDS 5.0 has no nullable BIT, so a NULL bound as
+      // SQL_C_BIT / SQL_BIT trips an assertion inside FreeTDS (tds_generic_put,
+      // `curcol->column_varint_size`) and aborts the process.  The column ingest creates
+      // is TINYINT anyway (see ddl_bool_type_name above).
+      conn->reader_opts.bool_param_as_int = true;
+    }
   }
   if (strstr((const char*)name, "exaodbc")) {
     // Exasol's own driver (SQL_DRIVER_NAME "libexaodbc.so", SQL_DBMS_NAME "EXASolution").

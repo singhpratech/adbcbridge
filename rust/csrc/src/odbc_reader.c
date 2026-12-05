@@ -763,6 +763,15 @@ static void ClassifyColumn(SQLHSTMT hstmt, SQLUSMALLINT icol, struct OdbcColumn*
     case SQL_VARCHAR:
     case SQL_LONGVARCHAR:
     default:
+      if (opts->wide_text && (c->sql_type == SQL_CHAR || c->sql_type == SQL_VARCHAR ||
+                              c->sql_type == SQL_LONGVARCHAR)) {
+        // See OdbcReaderOptions::wide_text: the same buffer the SQL_W* types get above.
+        c->kind = FETCH_WCHAR; c->c_type = SQL_C_WCHAR;
+        c->elem_size = ((SQLLEN)c->column_size + 1) * (SQLLEN)sizeof(SQLWCHAR);
+        ApplyBindWidth(c, opts);
+        c->elem_size -= c->elem_size % (SQLLEN)sizeof(SQLWCHAR);
+        break;
+      }
       // Anything unknown: ask the driver for a string representation.
       c->kind = FETCH_CHAR; c->c_type = SQL_C_CHAR;
       // column_size is in characters; UTF-8 may need up to 4 bytes each.
