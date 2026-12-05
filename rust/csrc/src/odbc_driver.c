@@ -770,16 +770,18 @@ static void OdbcDetectQuirks(struct OdbcConnection* conn) {
                            engines, sizeof(engines));
     if (engines[0] != '\0' && engines[0] != '0') conn->reader_opts.ansi_ddl_type_names = true;
   }
-  if (strstr((const char*)name, "libirisodbcuw")) {
-    // InterSystems IRIS, the Unicode driver for unixODBC (SQL_DRIVER_NAME
-    // "libirisodbcuw35.so").  Its SQL_C_CHAR conversion turns each half of a surrogate
+  if (strstr((const char*)name, "libirisodbcuw") || strstr((const char*)name, "irisodbc35")) {
+    // InterSystems IRIS: the Unicode driver for unixODBC (SQL_DRIVER_NAME
+    // "libirisodbcuw35.so") and the Windows driver (SQL_DRIVER_NAME "IrisODBC3564.DLL",
+    // lower-cased above; "irisodbc35" is not a substring of either Unix name, so the
+    // sibling named below stays uncovered).  Its SQL_C_CHAR conversion turns each half of a surrogate
     // pair into '?' ("héllo 🚀" reads as "héllo ??") while SQL_C_WCHAR is exact, so read
     // character columns wide.  See OdbcReaderOptions::wide_text.  (The sibling
     // libirisodbcur6435.so refuses SQL_C_WCHAR on a VARCHAR column outright, 07006, so
     // it is not covered and tests/compat/README.md points at this one.)
     conn->reader_opts.wide_text = true;
-    // SQLGetTypeInfo(SQL_LONGVARCHAR) names LONGVARCHAR, which IRIS stores as a character
-    // stream (a LOB), and a parameter array into a stream column stalls: a 1,000-row
+    // SQLGetTypeInfo(SQL_LONGVARCHAR) names LONGVARCHAR (TEXT on Windows), which IRIS stores
+    // as a character stream (a LOB), and a parameter array into a stream column stalls: a 1,000-row
     // ingest of (BIGINT, LONGVARCHAR) never returned, the server process waiting in READ
     // for data the driver never sent, while the same arrays into a VARCHAR column go in
     // at once.  The widest VARCHAR the driver reports is 4,096 characters, but the server
