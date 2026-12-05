@@ -202,7 +202,7 @@ See <a href="#reference-connection-strings">Connection strings</a> and
 <tbody>
 <tr>
 <td>Databases (one workload: types, NULLs, Unicode, parameters, bulk ingest, batched reads, metadata, errors)</td>
-<td><strong>53 on Linux</strong>, <strong>45 on macOS</strong>, <strong>48 on Windows</strong></td>
+<td><strong>56 on Linux</strong>, <strong>47 on macOS</strong>, <strong>48 on Windows</strong></td>
 </tr>
 <tr>
 <td>Language packages</td>
@@ -436,7 +436,7 @@ See <a href="#reference-connection-strings">Connection strings</a> and
 <tbody>
 <tr>
 <td>Databases (one workload: types, NULLs, Unicode, parameters, bulk ingest, batched reads, metadata, errors)</td>
-<td><strong>53 on Linux</strong>, <strong>45 on macOS</strong>, <strong>48 on Windows</strong></td>
+<td><strong>56 on Linux</strong>, <strong>47 on macOS</strong>, <strong>48 on Windows</strong></td>
 </tr>
 <tr>
 <td>Language packages</td>
@@ -1131,10 +1131,11 @@ with dbapi.connect(driver=&quot;odbc&quot;,
 <li><strong>Two driver managers, two bridge builds.</strong> A driver built against iODBC needs
   an iODBC-built bridge; a driver built against unixODBC needs the unixODBC-built
   bridge. You cannot mix a driver and a bridge across the two managers.</li>
-<li><strong>The verified count on macOS is 45</strong> of the 53-database workload; the
-  remaining eight lack an obtainable driver or a runnable server on this platform
+<li><strong>The verified count on macOS is 47</strong> of the 56-database workload. Eight
+  entries lack an obtainable driver or a runnable server on this platform
   (for example, some drivers ship no macOS build, and some server images do not
-  run under Docker Desktop's virtual machine). The per-database detail, including
+  run under Docker Desktop's virtual machine), and one, Mimer SQL, has not been
+  run on macOS yet. The per-database detail, including
   the macOS column, is in <a href="#compatibility">COMPATIBILITY.md</a>.</li>
 <li>The same driver-load and static-TLS caveats as Linux apply; see
   <a href="#troubleshooting">TROUBLESHOOTING.md</a>.</li>
@@ -6635,9 +6636,9 @@ numbers with these in mind:</p>
 </tr>
 <tr>
 <td>Databases</td>
-<td>53 of 53 verified, Docker containers on the same machine (the full fleet often idling alongside); the matrix benchmarks below cover the 46 of the 2026-08-25 campaign</td>
-<td>53 of 53 results: 45 pass, 8 without an obtainable driver or runnable server; servers in Docker Desktop, some amd64 images under emulation</td>
-<td>53 of 53 results: 48 pass, 3 fail inside the vendor driver, 2 without an obtainable driver; servers in Docker Desktop on WSL2 (20 GB VM cap)</td>
+<td>56 of 56 verified, Docker containers on the same machine (the full fleet often idling alongside); the matrix benchmarks below cover the 46 of the 2026-08-25 campaign</td>
+<td>55 of 56 results: 47 pass, 8 without an obtainable driver or runnable server, Mimer SQL not run yet; servers in Docker Desktop, some amd64 images under emulation</td>
+<td>53 of 56 results: 48 pass, 3 fail inside the vendor driver, 2 without an obtainable driver, the three newest entries not run yet; servers in Docker Desktop on WSL2 (20 GB VM cap)</td>
 </tr>
 <tr>
 <td>Load during runs</td>
@@ -8039,7 +8040,7 @@ overrides individual keywords.</p>
 <hr />
 <h2 id="the-compatibility-templates">The compatibility templates</h2>
 <p>The templates below are the exact connection strings adbcBridge's compatibility
-matrix (<code>tests/compat/test_matrix.py</code>) uses for each database, one per entry, 53
+matrix (<code>tests/compat/test_matrix.py</code>) uses for each database, one per entry, 56
 in total. In them:</p>
 <ul>
 <li><strong><code>{drv}</code></strong> is the path to that database's vendor ODBC driver <code>.so</code>/<code>.dll</code>. In
@@ -8425,6 +8426,21 @@ file path.</p>
 <td><code>Driver={drv};Server=adbcing;Database=adbc;UID=ingres;PWD=adbc;ServerType=INGRES;</code></td>
 </tr>
 <tr>
+<td>InterSystems IRIS</td>
+<td>InterSystems IRIS ODBC (<code>libirisodbcuw35.so</code>)</td>
+<td><code>Driver={drv};Server=127.0.0.1;Port=11972;Database=USER;UID=_SYSTEM;PWD=Adbc2026;</code></td>
+</tr>
+<tr>
+<td>Mimer SQL</td>
+<td>Mimer ODBC (<code>libmimodbc.so</code>)</td>
+<td><code>Driver={drv};Database=mimerdb;UID=ADBC;PWD=Adbc2026;</code></td>
+</tr>
+<tr>
+<td>SAP ASE (Sybase)</td>
+<td>FreeTDS (<code>libtdsodbc.so</code>)</td>
+<td><code>Driver={drv};Server=127.0.0.1;Port=15005;TDS_Version=5.0;Database=testdb;UID=sa;PWD=myPassword;ClientCharset=UTF-8;</code></td>
+</tr>
+<tr>
 <td>IBM Db2 for i</td>
 <td>IBM i Access ODBC (<code>libcwbodbc.so</code>)</td>
 <td><code>Driver={drv};System=&lt;host&gt;;UID=&lt;user&gt;;PWD=&lt;password&gt;;SSL=1;Naming=0;CommitMode=0;DefaultLibraries=&lt;library&gt;;</code></td>
@@ -8456,6 +8472,16 @@ file path.</p>
 <li><strong>Ingres</strong> names a virtual node (<code>Server=</code>) that the Ingres client configuration
   maps to the host, plus <code>ServerType=INGRES</code>; the matrix reaches the driver through
   an ANSI shim under unixODBC (see the compatibility test README).</li>
+<li><strong>InterSystems IRIS</strong> takes <code>Server=</code>, <code>Port=</code> (the superserver port) and the
+  namespace in <code>Database=</code>. Use the Unicode driver for unixODBC,
+  <code>libirisodbcuw35.so</code>.</li>
+<li><strong>Mimer SQL</strong> has no host or port in the connection string: <code>Database=</code> is a
+  name the Mimer client looks up in its <code>sqlhosts</code> file, which the
+  <code>MIMER_SQLHOSTS</code> environment variable points at. The matrix reaches the driver
+  through an ANSI shim under unixODBC, as it does for Ingres.</li>
+<li><strong>SAP ASE</strong> through FreeTDS needs <code>TDS_Version=5.0</code>, the Sybase dialect of the
+  protocol, and <code>ClientCharset=UTF-8</code>; the matrix also runs
+  <code>SET QUOTED_IDENTIFIER ON</code> after connecting.</li>
 <li><strong>Db2 for i</strong> is the one remote entry: <code>System=</code> is the IBM i host, <code>SSL=1</code>
   turns on TLS, <code>Naming=0</code> selects SQL naming, <code>CommitMode=0</code> autocommit, and
   <code>DefaultLibraries=</code> the library the workload creates its tables in. The matrix
@@ -9204,6 +9230,24 @@ MySQL-wire warehouse matches <code>myodbc</code> and then a server probe narrows
 <td><code>wide_utf16_pairs</code>, <code>wchar_as_utf8</code></td>
 <td>Writes UTF-16 units into 4-byte slots but mangles wide params under <code>NO_SSPS</code>; its narrow path is clean UTF-8</td>
 </tr>
+<tr>
+<td><code>libirisodbcuw</code></td>
+<td>InterSystems IRIS</td>
+<td><code>wide_text</code>, <code>ddl_string_type_name="VARCHAR(3641144)"</code></td>
+<td>Its <code>SQL_C_CHAR</code> conversion turns each half of a surrogate pair into <code>?</code> while <code>SQL_C_WCHAR</code> is exact; its <code>SQL_LONGVARCHAR</code> is a character stream on which a parameter array never returns, and the server accepts a <code>VARCHAR</code> up to its long-string limit although the driver reports 4,096</td>
+</tr>
+<tr>
+<td><code>libmimodbc</code> (2-byte SQLWCHAR only)</td>
+<td>Mimer SQL</td>
+<td><code>wchar_as_utf8</code></td>
+<td>Built with a four-byte <code>SQLWCHAR</code>, so it runs behind an ANSI-only shim under unixODBC; a UTF-16 <code>SQL_C_WCHAR</code> parameter is refused (22029) while its narrow path converts with the process locale, UTF-8</td>
+</tr>
+<tr>
+<td><code>libtdsodbc</code> + <code>SQL_DBMS_NAME</code> = <code>ASE</code></td>
+<td>SAP ASE (Sybase) through FreeTDS</td>
+<td><code>no_param_arrays</code>, <code>bool_param_as_int</code>, <code>ddl_bool_type_name="TINYINT"</code></td>
+<td>A parameter array is sent as one batch; past the server's procedure cache ASE refuses it (701) and FreeTDS reports set 0 failed and set 1 stored although nothing was; a NULL bound as <code>SQL_C_BIT</code> trips an assertion inside FreeTDS; ASE's <code>BIT</code> cannot be NULL</td>
+</tr>
 </tbody>
 </table></div>
 <h3 id="autodetected-sqllen_32bit">Autodetected <code>sqllen_32bit</code></h3>
@@ -9271,7 +9315,7 @@ the one ANSI-only driver whose own narrow path is genuinely UTF-8.</p>
 <tr>
 <td><code>bool_param_as_int</code></td>
 <td>bool</td>
-<td>Bind booleans as an integer described <code>SQL_INTEGER</code> (DuckDB, Informix reject <code>SQL_BIT</code>).</td>
+<td>Bind booleans as an integer described <code>SQL_INTEGER</code> (DuckDB, Informix reject <code>SQL_BIT</code>; FreeTDS aborts on a NULL one against SAP ASE).</td>
 </tr>
 <tr>
 <td><code>bool_param_as_tinyint</code></td>
@@ -9356,6 +9400,11 @@ the one ANSI-only driver whose own narrow path is genuinely UTF-8.</p>
 <td>The driver's SQLWCHAR is not UTF-16; use the narrow <code>SQL_C_CHAR</code> (UTF-8) path for strings both ways.</td>
 </tr>
 <tr>
+<td><code>wide_text</code></td>
+<td>bool</td>
+<td>Read <code>SQL_CHAR</code>, <code>SQL_VARCHAR</code> and <code>SQL_LONGVARCHAR</code> columns as <code>SQL_C_WCHAR</code> on Linux and macOS too, for a driver whose <code>SQL_C_CHAR</code> conversion loses characters (InterSystems IRIS above the BMP). Windows reads every character column this way already.</td>
+</tr>
+<tr>
 <td><code>wide_utf16_pairs</code></td>
 <td>bool</td>
 <td>(4-byte SQLWCHAR only) The driver puts UTF-16 code units in its wchar_t slots — a non-BMP char is a surrogate pair (MySQL Connector/ODBC on iODBC).</td>
@@ -9435,7 +9484,12 @@ the one ANSI-only driver whose own narrow path is genuinely UTF-8.</p>
 <tr>
 <td><code>ddl_string_type_name</code></td>
 <td>string</td>
-<td>A literal DDL type for an unbounded Arrow string (<code>NVARCHAR(MAX)</code> for SQL Server, <code>VARCHAR(8191)</code> for Firebird, <code>VARCHAR(32000)</code> for Altibase, <code>VARCHAR(8000) CCSID 1208</code> for Db2 for i).</td>
+<td>A literal DDL type for an unbounded Arrow string (<code>NVARCHAR(MAX)</code> for SQL Server, <code>VARCHAR(8191)</code> for Firebird, <code>VARCHAR(32000)</code> for Altibase, <code>VARCHAR(8000) CCSID 1208</code> for Db2 for i, <code>VARCHAR(3641144)</code> for InterSystems IRIS).</td>
+</tr>
+<tr>
+<td><code>ddl_bool_type_name</code></td>
+<td>string</td>
+<td>A literal DDL type for an Arrow boolean column, overriding the <code>SQL_BIT</code> lookup (<code>TINYINT</code> on SAP ASE, whose <code>BIT</code> cannot be NULL).</td>
 </tr>
 <tr>
 <td><code>ddl_timestamp_type_name</code></td>
@@ -9872,7 +9926,7 @@ SQLITE_ODBC_DRIVER=/path/to/libsqlite3odbc.so .venv/bin/python tests/test_delega
 <p>The compatibility matrix runner,
 <a href="https://github.com/singhpratech/adbcbridge/blob/main/tests/compat/test_matrix.py"><code>tests/compat/test_matrix.py</code></a>, is what
 produces the numbers in <a href="#compatibility">Compatibility</a>; it exercises all
-53 databases (see <a href="#reference-connection-strings">Connection strings</a>). It reads:</p>
+56 databases (see <a href="#reference-connection-strings">Connection strings</a>). It reads:</p>
 <ul>
 <li><code>ADBC_ODBC_DRIVER</code> — the driver under test (default
   <code>&lt;repo&gt;/build/libadbc_driver_odbc.so</code>);</li>
@@ -10096,7 +10150,7 @@ they do the same thing. <code>import numpy</code> and <code>import adbc_driver_m
 that a <em>shared</em> library defines:</p>
 <pre><code>readelf -r &lt;driver.so&gt; | grep R_X86_64_TPOFF64
 </code></pre>
-<p>Of the 24 distinct ODBC driver libraries in this repository's compatibility
+<p>Of the 27 distinct ODBC driver libraries in this repository's compatibility
 matrix, exactly one has any:</p>
 <div class="tw" tabindex="0" role="region" aria-label="Table, scrolls sideways"><table>
 <thead>
@@ -10224,6 +10278,21 @@ matrix, exactly one has any:</p>
 </tr>
 <tr>
 <td>IBM i Access (<code>libcwbodbc.so</code>)</td>
+<td>no</td>
+<td>loads</td>
+</tr>
+<tr>
+<td>InterSystems IRIS (<code>libirisodbcuw35.so</code>)</td>
+<td>no</td>
+<td>loads</td>
+</tr>
+<tr>
+<td>Mimer SQL (<code>libmimodbc.so</code>)</td>
+<td>no</td>
+<td>loads</td>
+</tr>
+<tr>
+<td>FreeTDS (<code>libtdsodbc.so</code>)</td>
 <td>no</td>
 <td>loads</td>
 </tr>
@@ -10409,7 +10478,7 @@ OceanBase and SingleStore among the exceptions) needed at least one workaround �
 unverified driver should be expected to work on the generic path <em>and</em> to have a quirk or
 two waiting. Bug reports with the driver name and SQLSTATE are what move rows from the
 second table to the first.</p>
-<p>The Verified table below is the Linux column, 53 entries; the macOS (45 of 53) and Windows (48 of 53)
+<p>The Verified table below is the Linux column, 56 entries; the macOS (47 of 56) and Windows (48 of 56)
 columns, cell by cell, are under <a href="#compatibility--per-operating-system">Per operating system</a>. Servers
 for the matrix: <code>docker compose -f tests/compat/docker-compose.yml up -d</code>. Per-database
 driver setup (root-free) and run commands:
@@ -10782,6 +10851,24 @@ table with neither gets one partition. The numbers are in
 <td>PASS</td>
 <td>Ingres' own driver over Ingres/Net on 21064. <strong>It cannot be used through unixODBC as it stands</strong>: its wide entry points take a four-byte <code>SQLWCHAR</code> (the platform <code>wchar_t</code>) while unixODBC's is two, and unixODBC picks a driver's Unicode path purely by finding <code>SQLConnectW</code> in it, so the connection string arrives as its first character and the connect fails <code>08004 / 786744 E_GC0138_GCN_NO_SERVER</code> — an empty vnode and database, leaving just the <code>/INGRES</code> server class. The same call with a UTF-32 string connects, which is the proof of the width. Its <em>narrow</em> entry points are correct and complete, so the entry loads it behind a generated ANSI-only forwarding library (<a href="https://github.com/singhpratech/adbcbridge/blob/main/tests/compat/fixtures/ingres_ansi_shim.c"><code>fixtures/ingres_ansi_shim.c</code></a>, 72 one-jump stubs) and unixODBC does the UCS-2 conversion itself. A second driver bug sets the shape of the connection string: <code>Driver=</code> is <code>strcpy</code>'d into a 32-byte buffer, so any real path aborts the process outright (<code>*** buffer overflow detected ***</code>, <code>__strcpy_chk</code> under <code>ConDriverInfo</code>) — the entry registers the shim in <code>odbcinst.ini</code> and names it <code>Driver=Ingres</code>. Two bridge quirks then carry it: 32-bit <code>SQLLEN</code> (as for the Db2 clidriver — a NULL column otherwise reads back as the row before it, a NULL <code>FLOAT8</code> as <code>1e-323</code>), and no usable <code>SQL_C_WCHAR</code> parameters (each 16-bit unit is treated as a code point, so a surrogate pair is rejected: <code>5000B</code>, <em>Unicode code point 0000D83D cannot be mapped to local character set</em> — UTF-8 narrow path instead, as for Firebird, Virtuoso and Informix). Server side: <code>createdb -n</code> (a Unicode-enabled database, without which a <code>VARCHAR</code> cannot hold the emoji and <code>NVARCHAR</code> cannot be created at all), <code>date_alias = ansidate</code> before the DBMS starts (on the default, <code>ANSIDATE</code> is created as Ingres' own date-<em>and-time</em> <code>INGRESDATE</code>, whose NULL comes back as the year-0 empty date), and an Ingres user for the local account the client runs as — the vnode login authenticates the connection while the session still runs as the caller's OS user (<code>E_US18FF</code>). Ingres SQL has no multi-row <code>VALUES</code> at all (<code>Syntax error on ','</code>), so bulk ingest falls back to parameter arrays on its own. Actian's own <code>actian/ingres:ii12.1.0</code> image refuses to start without a commercial <code>license.xml</code>, so the server is the GPL <code>ingres-10.1.0-00-NPTL</code> build baked into the community image <code>iidbdb/ingres</code>; ingest 1.1k rows/s (1.3k array), fetch 393k rows/s</td>
 </tr>
+<tr>
+<td>InterSystems IRIS 2026.1 (Community Edition)</td>
+<td>InterSystems IRIS ODBC 2026.1.0.234 (<code>libirisodbcuw35.so</code>, native wire on 1972)</td>
+<td>PASS</td>
+<td>first-party driver, lifted out of the server image with <code>docker cp</code> and linked against nothing beyond <code>libstdc++</code>. The image carries three builds and <code>libirisodbcuw35.so</code>, the Unicode driver for unixODBC, is the one this entry uses; the sibling <code>libirisodbcur6435.so</code> refuses <code>SQL_C_WCHAR</code> on a <code>VARCHAR</code> column (<code>07006</code>) and is not covered. Driver quirks handled: its <code>SQL_C_CHAR</code> conversion turns each half of a surrogate pair into <code>?</code> (<code>héllo 🚀</code> reads back <code>héllo ??</code>) while <code>SQL_C_WCHAR</code> is exact, so character columns are read wide (<code>wide_text</code>, which is what every driver gets on Windows); <code>SQLGetTypeInfo(SQL_LONGVARCHAR)</code> names <code>LONGVARCHAR</code>, a character stream, and a parameter array into a stream column never returns (a 1,000-row ingest never came back, the server process waiting in <code>READ</code>), so generated ingest DDL names <code>VARCHAR(3641144)</code>, the server's long-string limit, although the driver reports 4,096 as the widest <code>VARCHAR</code> (<code>ddl_string_type_name</code>). Types are all native: <code>BIT</code> is the boolean, <code>NUMERIC(10,3)</code>, <code>VARBINARY</code>, and <code>TIMESTAMP</code> keeps microseconds. Also worth knowing: <code>ASCII()</code> is described <code>SQL_SMALLINT</code> but returns code units up to 65,535, so a value above 32,767 needs a cast to <code>INTEGER</code>; a client killed mid-statement leaves its server process holding locks until it is ended from the <code>%SYS</code> namespace. Server side: the vendor's own <code>iris-community</code> image with <code>--password-file</code> (the predefined accounts otherwise keep a default password that the first login must change)</td>
+</tr>
+<tr>
+<td>Mimer SQL 11.0.9</td>
+<td>Mimer ODBC 11.0.9 (<code>libmimodbc.so</code>, native wire on 1360)</td>
+<td>PASS</td>
+<td>first-party driver, lifted out of the server image with <code>docker cp</code>. <strong>It cannot be used through unixODBC as it stands</strong>, for the same reason as Ingres': it is built with a four-byte <code>SQLWCHAR</code> (the platform <code>wchar_t</code>) for its wide entry points and its <code>SQL_C_WCHAR</code> buffers, unixODBC's is two bytes, and on the first error unixODBC's diagnostic collection overflows its own buffer and the process aborts (<code>*** stack smashing detected ***</code> under <code>SQLExecDirect</code>; plain <code>isql</code> ends the same way; the driver-manager side of it is <a href="https://github.com/lurcher/unixODBC/issues/239">lurcher/unixODBC#239</a>). Its narrow entry points are correct and complete, so the entry loads it behind a generated ANSI-only forwarding library (<a href="https://github.com/singhpratech/adbcbridge/blob/main/tests/compat/fixtures/mimer_ansi_shim.c"><code>fixtures/mimer_ansi_shim.c</code></a>, 74 one-jump stubs, written by <a href="https://github.com/singhpratech/adbcbridge/blob/main/tests/compat/fixtures/gen_ansi_shim.py"><code>fixtures/gen_ansi_shim.py</code></a>, which does the same for any driver library) and unixODBC converts statement text and diagnostics itself. One bridge quirk then carries it: bound buffers still reach the driver untouched, a UTF-16 <code>SQL_C_WCHAR</code> parameter is refused (<code>22029</code>, <em>Character string contains illegal Unicode character</em>), and the narrow path converts with the process locale, so character parameters go as UTF-8 (<code>wchar_as_utf8</code>, as for Ingres, Firebird, Virtuoso and Informix). Types are native and need no tolerance flag: <code>NVARCHAR</code> (the Unicode string; <code>VARCHAR</code> is Latin-1), <code>BOOLEAN</code>, <code>DECIMAL(10,3)</code>, <code>VARBINARY</code>, <code>TIMESTAMP(6)</code>. Server side: a Mimer client finds its server by name in a <code>sqlhosts</code> file (<code>MIMER_SQLHOSTS</code>), not from a host and port in the connection string; <code>SYSADM</code> owns no databank and cannot create a table (<code>-12507</code>), so the entry runs as its own user with its own databank (<code>fixtures/setup_mimer.sh</code>)</td>
+</tr>
+<tr>
+<td>SAP ASE 16.0 SP02 (Sybase)</td>
+<td>FreeTDS 1.3.17 (<code>libtdsodbc.so</code>, TDS 5.0)</td>
+<td>PASS</td>
+<td>FreeTDS rather than SAP's own ODBC driver, which is part of an SDK behind a customer login. Driver quirks handled, all keyed on the driver name plus <code>SQL_DBMS_NAME</code> <code>ASE</code>, so FreeTDS against SQL Server is unaffected: <strong>no parameter arrays</strong> — FreeTDS sends an array as one batch, ASE refuses a batch that outgrows its procedure cache (701), and FreeTDS then returns <code>SQL_SUCCESS_WITH_INFO</code> with no diagnostic record, marks set 0 <code>SQL_PARAM_ERROR</code> and set 1 <code>SQL_PARAM_SUCCESS</code> although nothing was stored, and processes no further sets; reproduced in plain C from about 3,000 rows of two columns and at 2,000 rows of five, and seen in the matrix as 4,999 rows where 5,000 were ingested, so each row is its own execute (<code>no_param_arrays</code>; also the faster path there, 3,783 rows/s against 2,079); <strong>booleans as integers</strong> — a NULL bound as <code>SQL_C_BIT</code> trips an assertion inside FreeTDS (<code>tds_generic_put</code>) and aborts the process (<code>bool_param_as_int</code>); and ASE's <code>BIT</code> cannot be NULL (2718), so generated ingest DDL names <code>TINYINT</code> for an Arrow boolean (<code>ddl_bool_type_name</code>) and the entry's own <code>BIT NOT NULL</code> column carries a value in the all-NULL row. Connection: <code>TDS_Version=5.0</code> for the Sybase protocol, <code>ClientCharset=UTF-8</code>, and <code>SET QUOTED_IDENTIFIER ON</code>, without which a double-quoted name is a string literal (156). Types: columns are <code>NOT NULL</code> unless declared <code>NULL</code>; <code>UNIVARCHAR</code> is the UTF-16 string, <code>BIGDATETIME</code> the microsecond timestamp. Server side: the <code>datagrip/sybase:16.0</code> image comes up on the single-byte <code>iso_1</code> character set, on which the first insert of the emoji fails (2402), and with a 48 MB database whose log fills during the 5,000-row ingest (1105); <code>fixtures/setup_sapase.sh</code> switches the server to <code>utf8</code> and grows the database</td>
+</tr>
 </tbody>
 </table></div>
 <h2 id="driver-available-no-server-you-can-run">Driver available, no server you can run</h2>
@@ -10843,7 +10930,7 @@ Not verified; expected to work on the generic path.</p>
 <td>driver download needs registration</td>
 </tr>
 <tr>
-<td>Progress OpenEdge, Actian Zen, InterSystems IRIS/Caché, SAP ASE/IQ, Informix CSDK</td>
+<td>Progress OpenEdge, Actian Zen, InterSystems Caché, SAP IQ, SAP's own ASE driver, Informix CSDK</td>
 <td>vendor ODBC</td>
 <td>vendor SDK / licence</td>
 </tr>
@@ -10887,8 +10974,12 @@ each cell that depends on one says so) on a Windows 11 Home x64 machine (i9-1390
 19.44), which supersedes the earlier 7.7 GB-laptop pass — where the two differ, a driver
 version or one of those fixes is the reason and the cell says so. The seven entries added on
 2026-09-03 (SingleStore, SAP HANA Express, Exasol, Altibase, Kinetica, Ingres, Db2 for i) have
-the cells shown at the end of the table; the per-OS counts quoted elsewhere — 53 on Linux, 45
-on macOS, 48 on Windows — are the PASS cells of this table. One result per entry per OS:
+the cells shown after them. The three added on 2026-12-04 (InterSystems IRIS, Mimer SQL,
+SAP ASE through FreeTDS) are verified on Linux, and InterSystems IRIS and SAP ASE on macOS the
+same day (macOS 27.2.1 on arm64, unixODBC 2.3.14 from Homebrew); the Mimer SQL macOS cell and
+the three Windows cells are not run yet. The
+per-OS counts quoted elsewhere — 56 on Linux, 47 on macOS, 48 on Windows — are the PASS cells
+of this table. One result per entry per OS:
 <code>PASS (server version)</code>; <code>FAIL: &lt;first error&gt;</code>; <code>driver unavailable: &lt;what the vendor ships
 for that OS/arch&gt;</code>; <code>not runnable here: &lt;why&gt;</code> — the last two are facts about the platform,
 not gaps in the driver, and are recorded as such. <code>pending</code> and <code>not run</code> mean not yet run.
@@ -11226,6 +11317,24 @@ checked in CI, so it cannot drift from what is written here.</p>
 <td>PASS (<code>DB2/400 SQL (via ODBC) 07.05.0015</code>; IBM i Access ODBC for macOS 1.1.0.29, <code>libcwbodbc.dylib</code> 07.01.029, arm64 slice, installed to <code>/Library/IBMiAccess</code> by an administrator — the package has no unprivileged install and the driver aborts on sign-on without its message catalogues; PUB400.COM over the plain host-server ports, <code>SSL=0</code>, because this driver's TLS path segfaults inside <code>SQLDriverConnect</code> whenever pyarrow's libraries are loaded in the same process, bisected to that combination alone, see <code>UPSTREAM.md</code>; the <code>Driver=</code> value must stay within 35 characters here too)</td>
 <td>driver unavailable: the IBM i Access Client Solutions Windows Application Package — the only carrier of <code>cwbodbc.dll</code> — is behind an IBM export-control review of the downloading IBM ID, still pending; the entry itself needs nothing else and runs the moment the package lands</td>
 </tr>
+<tr>
+<td>iris</td>
+<td>PASS</td>
+<td>PASS (<code>InterSystems IRIS (via ODBC) InterSystems IRIS Version 2026.1.0.234 xDBC Protocol Version 69</code>; InterSystems ODBC 2026.2.0.221 for macOS, <code>libirisodbcuw35.so</code>, arm64, from the macOS tarball in InterSystems' <code>iris-driver-distribution</code> repository, used unpacked with no install; the driver reports the same file name as on Linux, so the same two quirks apply; server the arm64 <code>iris-community</code> container; the entry ran unchanged)</td>
+<td>not run</td>
+</tr>
+<tr>
+<td>mimer</td>
+<td>PASS</td>
+<td>not run (Mimer publishes a universal macOS client, 11.0.9E; the Linux route goes through an x86-64 shim, so this cell depends on that client's <code>SQLWCHAR</code> width under unixODBC)</td>
+<td>not run</td>
+</tr>
+<tr>
+<td>sapase</td>
+<td>PASS</td>
+<td>PASS (<code>ASE (via ODBC) 16.00.0512</code>; FreeTDS 1.6 from Homebrew, <code>libtdsodbc.so</code>, arm64, TDS 5.0; server <code>datagrip/sybase:16.0</code>, amd64-emulated under Docker Desktop; driver name and <code>SQL_DBMS_NAME</code> match as on Linux, so the same three quirks apply and the workload sends no parameter array; a plain C array probe on 1.6 shows the row loss of 1.3.17 at the same sizes, the one difference being a <code>42000</code> / 701 diagnostic record, so the quirk stays; the entry ran unchanged)</td>
+<td>not run</td>
+</tr>
 </tbody>
 </table></div>
 <h2 id="older-releases-of-verified-engines">Older releases of verified engines</h2>
@@ -11310,11 +11419,11 @@ ODBC is the first bridge; the name leaves room for the others.</p>
 <td>done</td>
 </tr>
 <tr>
-<td>Compatibility matrix: <strong>53 databases</strong> verified on Linux by one workload (<code>docs/COMPATIBILITY.md</code>)</td>
+<td>Compatibility matrix: <strong>56 databases</strong> verified on Linux by one workload (<code>docs/COMPATIBILITY.md</code>)</td>
 <td>done</td>
 </tr>
 <tr>
-<td>Clients measured against all 53: Python, Rust, Go, Java, C# (<code>bench/LANGUAGE_BENCHMARKS.md</code> — 261 of 265 Linux cells); R smoke-tested</td>
+<td>Clients measured against the 53 entries of the 2026-09-03 matrix: Python, Rust, Go, Java, C# (<code>bench/LANGUAGE_BENCHMARKS.md</code> — 261 of 265 Linux cells); R smoke-tested</td>
 <td>done</td>
 </tr>
 <tr>
@@ -11334,11 +11443,15 @@ ODBC is the first bridge; the name leaves room for the others.</p>
 <td>done</td>
 </tr>
 <tr>
-<td>macOS: 53 of 53 results (45 pass, 8 driver/server unavailable); a bridge built against iODBC is a supported configuration for vendor drivers that only ship iODBC builds (MySQL Connector/ODBC for macOS) — three width bugs found and fixed on the way (<code>docs/TROUBLESHOOTING.md</code>)</td>
+<td>macOS: results for 55 of the 56 entries (47 pass, 8 driver/server unavailable; Mimer SQL not run yet); a bridge built against iODBC is a supported configuration for vendor drivers that only ship iODBC builds (MySQL Connector/ODBC for macOS) — three width bugs found and fixed on the way (<code>docs/TROUBLESHOOTING.md</code>)</td>
 <td>done</td>
 </tr>
 <tr>
 <td>2026-09-03 batch: SingleStore, SAP HANA Express, Exasol, Altibase, Kinetica, Actian Ingres and IBM Db2 for i (PUB400.COM) verified on Linux — 53 entries; macOS and Windows cells measured the same week (45 and 48 pass; every other cell names its reason in <code>docs/COMPATIBILITY.md</code>)</td>
+<td>done</td>
+</tr>
+<tr>
+<td>2026-12-04 batch: InterSystems IRIS, Mimer SQL and SAP ASE (through FreeTDS) verified on Linux — 56 entries; InterSystems IRIS and SAP ASE pass on macOS as well; the Mimer SQL macOS cell and the three Windows cells are not run yet</td>
 <td>done</td>
 </tr>
 <tr>
@@ -11441,7 +11554,7 @@ is the C-side one.</p>
   will always be faster. adbcBridge is for everything else, and for the long tail of enterprise
   databases that will never get a native driver.</li>
 </ul></template><template class="page" id="p-upstream" data-key="upstream" data-title="Upstream" data-path="UPSTREAM.md"><h1 id="upstream-what-this-project-found-and-gave-back">Upstream: what this project found, and gave back</h1>
-<p>Driving 53 databases through one driver across three operating systems turns up defects
+<p>Driving 56 databases through one driver across three operating systems turns up defects
 that belong to other projects. This file is the record: what was found, where it was
 reported, and what is documented here but not yet filed. Each reported entry stands on
 evidence that anyone can reproduce without adbcBridge in the stack; the not-yet-reported
@@ -12030,6 +12143,36 @@ time allows, and a reproduction contributed by anyone is welcome.</p>
 <td>A multi-dimensional array column (<code>DOUBLE[][]</code>) whose every value in a batch is NULL is exported by the client's Arrow egress as a one-level <code>list&lt;double&gt;</code>: the wire carries an array's dimensions per value, not in the column header, so an all-NULL batch has no dimension count to go on. The client knows this and marks the field <code>questdb.array_dim_tentative=true</code>, upgrading the schema when a value arrives; consumers that pin the first batch's schema (most ADBC consumers) see a schema change mid-stream. Not a client defect; a header-level dimension count is the protocol-side fix. Found 2026-10-27.</td>
 <td><code>questdb/tests/test_qwp.py</code> (<code>test_get_table_schema_matches_result_schema</code> compares list types loosely), the 2026-10-27 note</td>
 </tr>
+<tr>
+<td>FreeTDS 1.3.17 and 1.6 ODBC (<code>libtdsodbc</code>) against SAP ASE 16.0 SP02, TDS 5.0</td>
+<td>A parameter array is sent to ASE as one batch. When the batch outgrows the server's procedure cache, ASE refuses it with 701 and stores nothing; FreeTDS then returns <code>SQL_SUCCESS_WITH_INFO</code> with no diagnostic record, marks set 0 <code>SQL_PARAM_ERROR</code> and set 1 <code>SQL_PARAM_SUCCESS</code>, and processes no further sets, so one row is reported stored that was not. Reproduced with a plain C program at about 3,000 rows of two columns and at 2,000 rows of five, stock server configuration. Found 2026-11-27 on 1.3.17. FreeTDS 1.6 (Homebrew, macOS arm64), measured the same way on 2026-12-04, behaves the same at the same sizes (two columns: 2,000 sets stored, 3,000 not; five columns: 1,000 stored, 2,000 not) with one difference: it attaches a diagnostic record, <code>42000</code> native 701. The return code is still <code>SQL_SUCCESS_WITH_INFO</code> and the status array still reports set 1 stored.</td>
+<td><code>COMPATIBILITY.md</code> (SAP ASE row); <code>tests/compat/README.md</code></td>
+</tr>
+<tr>
+<td>FreeTDS 1.3.17 ODBC (<code>libtdsodbc</code>) against SAP ASE, TDS 5.0</td>
+<td>A NULL parameter bound <code>SQL_C_BIT</code> / <code>SQL_BIT</code> trips an assertion in <code>tds_generic_put</code> (<code>curcol-&gt;column_varint_size</code>) and aborts the process; TDS 5.0 has no nullable bit. Found 2026-11-27.</td>
+<td><code>COMPATIBILITY.md</code> (SAP ASE row)</td>
+</tr>
+<tr>
+<td>Mimer SQL ODBC 11.0.9 (<code>libmimodbc.so</code>, Linux)</td>
+<td>Built with a four-byte <code>SQLWCHAR</code> for its wide entry points and <code>SQL_C_WCHAR</code> buffers, so under unixODBC, whose <code>SQLWCHAR</code> is two bytes, wide strings are misread and the first error ends the process in the driver manager's diagnostic collection (the driver-manager side is lurcher/unixODBC#239 above). The narrow entry points are correct; the entry runs behind an ANSI-only shim. Found 2026-11-27.</td>
+<td><code>COMPATIBILITY.md</code> (Mimer SQL row); <code>tests/compat/fixtures/gen_ansi_shim.py</code></td>
+</tr>
+<tr>
+<td>InterSystems IRIS ODBC 2026.1.0.234 (<code>libirisodbcuw35.so</code>, Linux)</td>
+<td>Its <code>SQL_C_CHAR</code> conversion replaces each half of a UTF-16 surrogate pair with <code>?</code>, so a character above the Basic Multilingual Plane reads back as <code>??</code>; <code>SQL_C_WCHAR</code> returns it exactly. Found 2026-11-27.</td>
+<td><code>COMPATIBILITY.md</code> (InterSystems IRIS row)</td>
+</tr>
+<tr>
+<td>InterSystems IRIS ODBC 2026.1.0.234 (<code>libirisodbcuw35.so</code>, Linux)</td>
+<td>A column-wise parameter array into a <code>LONGVARCHAR</code> (stream) column never returns: a 1,000-row insert of <code>(BIGINT, LONGVARCHAR)</code> leaves the server process waiting in <code>READ</code>, while the same array into a <code>VARCHAR</code> column completes at once. Found 2026-11-27.</td>
+<td><code>COMPATIBILITY.md</code> (InterSystems IRIS row); <code>tests/compat/README.md</code></td>
+</tr>
+<tr>
+<td>InterSystems IRIS ODBC 2026.1.0.234</td>
+<td><code>ASCII()</code> is described as <code>SQL_SMALLINT</code> but returns UTF-16 code units up to 65,535, which a signed 16-bit read cannot hold. Found 2026-11-27.</td>
+<td><code>tests/compat/README.md</code></td>
+</tr>
 </tbody>
 </table></div></template><template class="page" id="p-community-faq" data-key="community-faq" data-title="FAQ" data-path="community/faq.md"><h1 id="faq">FAQ</h1>
 <p>Frequently asked questions about adbcBridge, a plain-C11 <a href="https://arrow.apache.org/adbc/">ADBC</a>
@@ -12308,20 +12451,21 @@ partition column. Set <code>adbc.odbc.partitions</code>. See
 <hr />
 <h2 id="compatibility">Compatibility</h2>
 <h3 id="which-databases-are-known-to-work">Which databases are known to work?</h3>
-<p>53 databases are verified on Linux by one identical workload, and re-run on macOS (45 pass)
-and Windows (48 pass); the full matrix with per-driver notes is in
+<p>56 databases are verified on Linux by one identical workload; 47 of them also pass on macOS
+and 48 on Windows. The full matrix with per-driver notes is in
 <a href="#compatibility"><code>docs/COMPATIBILITY.md</code></a>. It spans SQLite, DuckDB,
 PostgreSQL and its wire-compatible forks (CockroachDB, YugabyteDB, TimescaleDB,
 Citus, CrateDB, QuestDB, RisingWave, Materialize, openGauss, Cloudberry, YDB,
 Spanner via PGAdapter, ArcadeDB), the MySQL-wire family (MySQL, MariaDB, TiDB,
 Dolt, Percona, Doris, StarRocks, MatrixOne, GreptimeDB, Databend, OceanBase,
 SingleStore, MongoDB BI), SQL Server, Oracle, Db2, IBM Db2 for i, Informix,
-SAP HANA Express, Exasol, Altibase, Kinetica, Actian Ingres, MonetDB, Firebird,
+SAP HANA Express, SAP ASE, Exasol, Altibase, Kinetica, Actian Ingres, InterSystems IRIS,
+Mimer SQL, MonetDB, Firebird,
 Vertica, ClickHouse, Virtuoso, Access, TDengine, Apache Ignite, OpenSearch, and
 Arrow Flight SQL servers (sqlflite, InfluxDB 3, Dremio).</p>
 <h3 id="does-a-database-that-is-not-on-the-list-work">Does a database that is not on the list work?</h3>
 <p>Probably, on the generic path — adbcBridge can reach anything with an ODBC driver.
-But all but a few of the 53 verified drivers needed at least one workaround, so expect
+But all but a few of the 56 verified drivers needed at least one workaround, so expect
 an unlisted driver to work <em>and</em> to have a quirk waiting. Reachability is not
 verification.</p>
 <h3 id="what-does-pass-mean-in-the-matrix">What does "PASS" mean in the matrix?</h3>
@@ -12334,7 +12478,7 @@ and <strong>error mapping</strong> (SQLSTATE plus native code). Some entries are
 "read side only" where the driver has no <code>SQLBindParameter</code> or the server has no
 <code>CREATE TABLE</code>. See <a href="https://github.com/singhpratech/adbcbridge/blob/main/tests/compat/README.md"><code>tests/compat/README.md</code></a>.</p>
 <h3 id="which-drivers-are-known-to-need-quirks-and-why">Which drivers are known to need quirks, and why?</h3>
-<p>All but a few of the 53 needed at least one. A few representative ones: <strong>IBM Db2</strong> and <strong>Informix</strong>
+<p>All but a few of the 56 needed at least one. A few representative ones: <strong>IBM Db2</strong> and <strong>Informix</strong>
 ship a 32-bit <code>SQLLEN</code> on 64-bit Linux (<code>adbc.odbc.sqllen_32bit</code>); <strong>DuckDB</strong>,
 <strong>MonetDB</strong>, <strong>ClickHouse</strong>, <strong>Firebird</strong> and others have parameter arrays that
 silently drop values, so those are turned off; <strong>Oracle</strong> lacks <code>SQL_C_SBIGINT</code>,
@@ -12382,7 +12526,7 @@ is a driver-manager bug, reported upstream
 (<code>nanoarrow</code>, <code>adbc.h</code>, <code>utils.c/h</code>, <code>options.h</code>) are listed in
 <a href="https://github.com/singhpratech/adbcbridge/blob/main/NOTICE"><code>NOTICE</code></a>.</p>
 <h3 id="what-does-the-01x-version-mean">What does the 0.1.x version mean?</h3>
-<p>Early. The read/write path, the 53-database matrix and the five language packages
+<p>Early. The read/write path, the 56-database matrix and the five language packages
 are done and 0.1.2 is on PyPI, crates.io, nuget.org and Maven Central. <code>v0.1.0</code> was
 tagged 2026-08-25 with four platform libraries, four wheels plus an sdist, a crate, a
 NuGet package and a jar; 0.1.1 (2026-09-05) and 0.1.2 (2026-09-15) followed. Treat the API as stabilising, not stable. See
@@ -12404,7 +12548,7 @@ See <a href="https://github.com/singhpratech/adbcbridge/blob/main/CONTRIBUTING.m
 through GitHub's private vulnerability reporting, not an issue — the policy, the
 response times and the support window are in <a href="#community-security">Security</a>.</p>
 <h3 id="how-are-findings-given-back-to-upstream-projects">How are findings given back to upstream projects?</h3>
-<p>Driving 53 databases across three operating systems turns up defects that belong
+<p>Driving 56 databases across three operating systems turns up defects that belong
 to other projects. Each is reported upstream with a reproduction that needs no
 adbcBridge in the stack, and the whole record — filed reports and findings
 documented but not yet filed — is kept in
@@ -12707,7 +12851,7 @@ patch them locally — send the fix upstream and re-vendor. A new vendored compo
 is recorded in <a href="https://github.com/singhpratech/adbcbridge/blob/main/NOTICE"><code>NOTICE</code></a>.</p>
 <hr />
 <h2 id="giving-findings-back-upstream">Giving findings back upstream</h2>
-<p>Driving 53 databases through one driver across three operating systems turns up
+<p>Driving 56 databases through one driver across three operating systems turns up
 defects that belong to other projects. The practice is to report each one upstream
 with a reproduction that needs no adbcBridge in the stack, and to keep the whole
 record — filed reports and findings documented but not yet filed — in
