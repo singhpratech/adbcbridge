@@ -4,7 +4,7 @@
   "counts": {
     "linux": 56,
     "macos_arm64": 47,
-    "windows_x64": 48,
+    "windows_x64": 50,
     "databases": 56
   },
   "status_values": [
@@ -1420,8 +1420,8 @@
           "detail": "`InterSystems IRIS (via ODBC) InterSystems IRIS Version 2026.1.0.234 xDBC Protocol Version 69`; InterSystems ODBC 2026.2.0.221 for macOS, `libirisodbcuw35.so`, arm64, from the macOS tarball in InterSystems' `iris-driver-distribution` repository, used unpacked with no install; the driver reports the same file name as on Linux, so the same two quirks apply; server the arm64 `iris-community` container; the entry ran unchanged"
         },
         "windows_x64": {
-          "status": "not-run",
-          "detail": null
+          "status": "pass",
+          "detail": "`InterSystems IRIS (via ODBC) InterSystems IRIS Version 2026.1.0.234 xDBC Protocol Version 69`; InterSystems ODBC 2026.2.0.221 for Windows, `IRISODBC3564.dll`, x64, vendor installer from the `iris-driver-distribution` repository, registered as `InterSystems IRIS ODBC35`; `SQL_DRIVER_NAME` is `IrisODBC3564.DLL`, matched by the `irisodbc35` key, so generated ingest DDL names `VARCHAR(3641144)` \u2014 before that key the driver's own type name, `TEXT`, was used and the 5,000-row array ingest failed `[HY000] (460) [Iris ODBC] General error` or did not return; server the `iris-community` container under Docker Desktop; the entry ran unchanged; fetch 527,947/s against pyodbc 256,107/s, ingest 92,954/s against pyodbc 990/s; 4-core / 7.7 GB laptop, not comparable with the other Windows rows"
         }
       },
       "quirks": {
@@ -1444,8 +1444,8 @@
           "detail": null
         },
         "windows_x64": {
-          "status": "not-run",
-          "detail": null
+          "status": "driver-unavailable",
+          "detail": "Mimer SQL 11.0.9E for Windows (client and server in one 625 MB package, no client-only download) is released only through an e-mail form with a 24-hour link; not fetched"
         }
       },
       "quirks": {
@@ -1465,11 +1465,11 @@
         },
         "macos_arm64": {
           "status": "pass",
-          "detail": "`ASE (via ODBC) 16.00.0512`; FreeTDS 1.6 from Homebrew, `libtdsodbc.so`, arm64, TDS 5.0; server `datagrip/sybase:16.0`, amd64-emulated under Docker Desktop; driver name and `SQL_DBMS_NAME` match as on Linux, so the same three quirks apply and the workload sends no parameter array; a plain C array probe on 1.6 shows the row loss of 1.3.17 at the same sizes, the one difference being a `42000` / 701 diagnostic record, so the quirk stays; the entry ran unchanged"
+          "detail": "`ASE (via ODBC) 16.00.0512`; FreeTDS 1.6 from Homebrew, `libtdsodbc.so`, arm64, TDS 5.0; server `datagrip/sybase:16.0`, amd64-emulated under Docker Desktop; driver name and `SQL_DBMS_NAME` match as on Linux, so the same three quirks apply and the workload sends no parameter array; a plain C array probe on 1.6 shows the same row loss as 1.3.17 at the same sizes, so the quirk stays; the entry ran unchanged"
         },
         "windows_x64": {
-          "status": "not-run",
-          "detail": null
+          "status": "pass",
+          "detail": "`ASE (via ODBC) 16.00.0512`; FreeTDS 1.6, `tdsodbc.dll` x64 from the FreeTDS AppVeyor build of Branch-1_6, TDS 5.0, registered by hand; it reports `SQL_DRIVER_NAME` `libtdsodbc.so` on Windows as well, so the same three quirks apply; server `datagrip/sybase:16.0` under Docker Desktop; 4-core / 7.7 GB laptop, where 5,000 rows ingest at 143 rows/s against pyodbc's 161 and 8,000 rows fetch at 2,141 rows/s against 3,807; the entry ran unchanged"
         }
       },
       "quirks": {
@@ -1481,7 +1481,7 @@
           "bo"
         ]
       },
-      "notes": "FreeTDS rather than SAP's own ODBC driver, which is part of an SDK behind a customer login. Driver quirks handled, all keyed on the driver name plus `SQL_DBMS_NAME` `ASE`, so FreeTDS against SQL Server is unaffected: **no parameter arrays** \u2014 FreeTDS sends an array as one batch, ASE refuses a batch that outgrows its procedure cache (701), and FreeTDS then returns `SQL_SUCCESS_WITH_INFO` with no diagnostic record, marks set 0 `SQL_PARAM_ERROR` and set 1 `SQL_PARAM_SUCCESS` although nothing was stored, and processes no further sets; reproduced in plain C from about 3,000 rows of two columns and at 2,000 rows of five, and seen in the matrix as 4,999 rows where 5,000 were ingested, so each row is its own execute (`no_param_arrays`; also the faster path there, 3,783 rows/s against 2,079); **booleans as integers** \u2014 a NULL bound as `SQL_C_BIT` trips an assertion inside FreeTDS (`tds_generic_put`) and aborts the process (`bool_param_as_int`); and ASE's `BIT` cannot be NULL (2718), so generated ingest DDL names `TINYINT` for an Arrow boolean (`ddl_bool_type_name`) and the entry's own `BIT NOT NULL` column carries a value in the all-NULL row. Connection: `TDS_Version=5.0` for the Sybase protocol, `ClientCharset=UTF-8`, and `SET QUOTED_IDENTIFIER ON`, without which a double-quoted name is a string literal (156). Types: columns are `NOT NULL` unless declared `NULL`; `UNIVARCHAR` is the UTF-16 string, `BIGDATETIME` the microsecond timestamp. Server side: the `datagrip/sybase:16.0` image comes up on the single-byte `iso_1` character set, on which the first insert of the emoji fails (2402), and with a 48 MB database whose log fills during the 5,000-row ingest (1105); `fixtures/setup_sapase.sh` switches the server to `utf8` and grows the database"
+      "notes": "FreeTDS rather than SAP's own ODBC driver, which is part of an SDK behind a customer login. Driver quirks handled, all keyed on the driver name plus `SQL_DBMS_NAME` `ASE`, so FreeTDS against SQL Server is unaffected: **no parameter arrays** \u2014 FreeTDS sends an array as one batch, ASE refuses a batch that outgrows its procedure cache (701), and FreeTDS then returns `SQL_SUCCESS_WITH_INFO` with the 701 diagnostic record, marks set 0 `SQL_PARAM_ERROR` and set 1 `SQL_PARAM_SUCCESS` although nothing was stored, and processes no further sets (fix proposed upstream, [FreeTDS/freetds#757](https://github.com/FreeTDS/freetds/pull/757)); reproduced in plain C from about 3,000 rows of two columns and at 2,000 rows of five, and seen in the matrix as 4,999 rows where 5,000 were ingested, so each row is its own execute (`no_param_arrays`; also the faster path there, 3,783 rows/s against 2,079); **booleans as integers** \u2014 a NULL bound as `SQL_C_BIT` trips an assertion inside FreeTDS (`tds_generic_put`) and aborts the process (`bool_param_as_int`); and ASE's `BIT` cannot be NULL (2718), so generated ingest DDL names `TINYINT` for an Arrow boolean (`ddl_bool_type_name`) and the entry's own `BIT NOT NULL` column carries a value in the all-NULL row. Connection: `TDS_Version=5.0` for the Sybase protocol, `ClientCharset=UTF-8`, and `SET QUOTED_IDENTIFIER ON`, without which a double-quoted name is a string literal (156). Types: columns are `NOT NULL` unless declared `NULL`; `UNIVARCHAR` is the UTF-16 string, `BIGDATETIME` the microsecond timestamp. Server side: the `datagrip/sybase:16.0` image comes up on the single-byte `iso_1` character set, on which the first insert of the emoji fails (2402), and with a 48 MB database whose log fills during the 5,000-row ingest (1105); `fixtures/setup_sapase.sh` switches the server to `utf8` and grows the database"
     }
   ]
 }

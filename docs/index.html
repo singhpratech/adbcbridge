@@ -202,7 +202,7 @@ See <a href="#reference-connection-strings">Connection strings</a> and
 <tbody>
 <tr>
 <td>Databases (one workload: types, NULLs, Unicode, parameters, bulk ingest, batched reads, metadata, errors)</td>
-<td><strong>56 on Linux</strong>, <strong>47 on macOS</strong>, <strong>48 on Windows</strong></td>
+<td><strong>56 on Linux</strong>, <strong>47 on macOS</strong>, <strong>50 on Windows</strong></td>
 </tr>
 <tr>
 <td>Language packages</td>
@@ -436,7 +436,7 @@ See <a href="#reference-connection-strings">Connection strings</a> and
 <tbody>
 <tr>
 <td>Databases (one workload: types, NULLs, Unicode, parameters, bulk ingest, batched reads, metadata, errors)</td>
-<td><strong>56 on Linux</strong>, <strong>47 on macOS</strong>, <strong>48 on Windows</strong></td>
+<td><strong>56 on Linux</strong>, <strong>47 on macOS</strong>, <strong>50 on Windows</strong></td>
 </tr>
 <tr>
 <td>Language packages</td>
@@ -6638,7 +6638,7 @@ numbers with these in mind:</p>
 <td>Databases</td>
 <td>56 of 56 verified, Docker containers on the same machine (the full fleet often idling alongside); the matrix benchmarks below cover the 46 of the 2026-08-25 campaign</td>
 <td>55 of 56 results: 47 pass, 8 without an obtainable driver or runnable server, Mimer SQL not run yet; servers in Docker Desktop, some amd64 images under emulation</td>
-<td>53 of 56 results: 48 pass, 3 fail inside the vendor driver, 2 without an obtainable driver, the three newest entries not run yet; servers in Docker Desktop on WSL2 (20 GB VM cap)</td>
+<td>56 of 56 results: 50 pass, 3 fail inside the vendor driver, 3 without an obtainable driver (the two newest passes were measured on the 4-core laptop); servers in Docker Desktop on WSL2 (20 GB VM cap)</td>
 </tr>
 <tr>
 <td>Load during runs</td>
@@ -9231,7 +9231,7 @@ MySQL-wire warehouse matches <code>myodbc</code> and then a server probe narrows
 <td>Writes UTF-16 units into 4-byte slots but mangles wide params under <code>NO_SSPS</code>; its narrow path is clean UTF-8</td>
 </tr>
 <tr>
-<td><code>libirisodbcuw</code></td>
+<td><code>libirisodbcuw</code>, <code>irisodbc35</code> (Windows)</td>
 <td>InterSystems IRIS</td>
 <td><code>wide_text</code>, <code>ddl_string_type_name="VARCHAR(3641144)"</code></td>
 <td>Its <code>SQL_C_CHAR</code> conversion turns each half of a surrogate pair into <code>?</code> while <code>SQL_C_WCHAR</code> is exact; its <code>SQL_LONGVARCHAR</code> is a character stream on which a parameter array never returns, and the server accepts a <code>VARCHAR</code> up to its long-string limit although the driver reports 4,096</td>
@@ -10478,7 +10478,7 @@ OceanBase and SingleStore among the exceptions) needed at least one workaround �
 unverified driver should be expected to work on the generic path <em>and</em> to have a quirk or
 two waiting. Bug reports with the driver name and SQLSTATE are what move rows from the
 second table to the first.</p>
-<p>The Verified table below is the Linux column, 56 entries; the macOS (47 of 56) and Windows (48 of 56)
+<p>The Verified table below is the Linux column, 56 entries; the macOS (47 of 56) and Windows (50 of 56)
 columns, cell by cell, are under <a href="#compatibility--per-operating-system">Per operating system</a>. Servers
 for the matrix: <code>docker compose -f tests/compat/docker-compose.yml up -d</code>. Per-database
 driver setup (root-free) and run commands:
@@ -10867,7 +10867,7 @@ table with neither gets one partition. The numbers are in
 <td>SAP ASE 16.0 SP02 (Sybase)</td>
 <td>FreeTDS 1.3.17 (<code>libtdsodbc.so</code>, TDS 5.0)</td>
 <td>PASS</td>
-<td>FreeTDS rather than SAP's own ODBC driver, which is part of an SDK behind a customer login. Driver quirks handled, all keyed on the driver name plus <code>SQL_DBMS_NAME</code> <code>ASE</code>, so FreeTDS against SQL Server is unaffected: <strong>no parameter arrays</strong> — FreeTDS sends an array as one batch, ASE refuses a batch that outgrows its procedure cache (701), and FreeTDS then returns <code>SQL_SUCCESS_WITH_INFO</code> with no diagnostic record, marks set 0 <code>SQL_PARAM_ERROR</code> and set 1 <code>SQL_PARAM_SUCCESS</code> although nothing was stored, and processes no further sets; reproduced in plain C from about 3,000 rows of two columns and at 2,000 rows of five, and seen in the matrix as 4,999 rows where 5,000 were ingested, so each row is its own execute (<code>no_param_arrays</code>; also the faster path there, 3,783 rows/s against 2,079); <strong>booleans as integers</strong> — a NULL bound as <code>SQL_C_BIT</code> trips an assertion inside FreeTDS (<code>tds_generic_put</code>) and aborts the process (<code>bool_param_as_int</code>); and ASE's <code>BIT</code> cannot be NULL (2718), so generated ingest DDL names <code>TINYINT</code> for an Arrow boolean (<code>ddl_bool_type_name</code>) and the entry's own <code>BIT NOT NULL</code> column carries a value in the all-NULL row. Connection: <code>TDS_Version=5.0</code> for the Sybase protocol, <code>ClientCharset=UTF-8</code>, and <code>SET QUOTED_IDENTIFIER ON</code>, without which a double-quoted name is a string literal (156). Types: columns are <code>NOT NULL</code> unless declared <code>NULL</code>; <code>UNIVARCHAR</code> is the UTF-16 string, <code>BIGDATETIME</code> the microsecond timestamp. Server side: the <code>datagrip/sybase:16.0</code> image comes up on the single-byte <code>iso_1</code> character set, on which the first insert of the emoji fails (2402), and with a 48 MB database whose log fills during the 5,000-row ingest (1105); <code>fixtures/setup_sapase.sh</code> switches the server to <code>utf8</code> and grows the database</td>
+<td>FreeTDS rather than SAP's own ODBC driver, which is part of an SDK behind a customer login. Driver quirks handled, all keyed on the driver name plus <code>SQL_DBMS_NAME</code> <code>ASE</code>, so FreeTDS against SQL Server is unaffected: <strong>no parameter arrays</strong> — FreeTDS sends an array as one batch, ASE refuses a batch that outgrows its procedure cache (701), and FreeTDS then returns <code>SQL_SUCCESS_WITH_INFO</code> with the 701 diagnostic record, marks set 0 <code>SQL_PARAM_ERROR</code> and set 1 <code>SQL_PARAM_SUCCESS</code> although nothing was stored, and processes no further sets (fix proposed upstream, <a href="https://github.com/FreeTDS/freetds/pull/757">FreeTDS/freetds#757</a>); reproduced in plain C from about 3,000 rows of two columns and at 2,000 rows of five, and seen in the matrix as 4,999 rows where 5,000 were ingested, so each row is its own execute (<code>no_param_arrays</code>; also the faster path there, 3,783 rows/s against 2,079); <strong>booleans as integers</strong> — a NULL bound as <code>SQL_C_BIT</code> trips an assertion inside FreeTDS (<code>tds_generic_put</code>) and aborts the process (<code>bool_param_as_int</code>); and ASE's <code>BIT</code> cannot be NULL (2718), so generated ingest DDL names <code>TINYINT</code> for an Arrow boolean (<code>ddl_bool_type_name</code>) and the entry's own <code>BIT NOT NULL</code> column carries a value in the all-NULL row. Connection: <code>TDS_Version=5.0</code> for the Sybase protocol, <code>ClientCharset=UTF-8</code>, and <code>SET QUOTED_IDENTIFIER ON</code>, without which a double-quoted name is a string literal (156). Types: columns are <code>NOT NULL</code> unless declared <code>NULL</code>; <code>UNIVARCHAR</code> is the UTF-16 string, <code>BIGDATETIME</code> the microsecond timestamp. Server side: the <code>datagrip/sybase:16.0</code> image comes up on the single-byte <code>iso_1</code> character set, on which the first insert of the emoji fails (2402), and with a 48 MB database whose log fills during the 5,000-row ingest (1105); <code>fixtures/setup_sapase.sh</code> switches the server to <code>utf8</code> and grows the database</td>
 </tr>
 </tbody>
 </table></div>
@@ -10976,9 +10976,10 @@ version or one of those fixes is the reason and the cell says so. The seven entr
 2026-09-03 (SingleStore, SAP HANA Express, Exasol, Altibase, Kinetica, Ingres, Db2 for i) have
 the cells shown after them. The three added on 2026-12-04 (InterSystems IRIS, Mimer SQL,
 SAP ASE through FreeTDS) are verified on Linux, and InterSystems IRIS and SAP ASE on macOS the
-same day (macOS 27.2.1 on arm64, unixODBC 2.3.14 from Homebrew); the Mimer SQL macOS cell and
-the three Windows cells are not run yet. The
-per-OS counts quoted elsewhere — 56 on Linux, 47 on macOS, 48 on Windows — are the PASS cells
+same day (macOS 27.2.1 on arm64, unixODBC 2.3.14 from Homebrew) and on Windows (Windows 11
+x64, MSVC Release, a 4-core / 7.7 GB laptop with the servers in Docker Desktop). Mimer SQL is
+not run on macOS yet and has no obtainable driver package on Windows. The
+per-OS counts quoted elsewhere — 56 on Linux, 47 on macOS, 50 on Windows — are the PASS cells
 of this table. One result per entry per OS:
 <code>PASS (server version)</code>; <code>FAIL: &lt;first error&gt;</code>; <code>driver unavailable: &lt;what the vendor ships
 for that OS/arch&gt;</code>; <code>not runnable here: &lt;why&gt;</code> — the last two are facts about the platform,
@@ -11321,19 +11322,19 @@ checked in CI, so it cannot drift from what is written here.</p>
 <td>iris</td>
 <td>PASS</td>
 <td>PASS (<code>InterSystems IRIS (via ODBC) InterSystems IRIS Version 2026.1.0.234 xDBC Protocol Version 69</code>; InterSystems ODBC 2026.2.0.221 for macOS, <code>libirisodbcuw35.so</code>, arm64, from the macOS tarball in InterSystems' <code>iris-driver-distribution</code> repository, used unpacked with no install; the driver reports the same file name as on Linux, so the same two quirks apply; server the arm64 <code>iris-community</code> container; the entry ran unchanged)</td>
-<td>not run</td>
+<td>PASS (<code>InterSystems IRIS (via ODBC) InterSystems IRIS Version 2026.1.0.234 xDBC Protocol Version 69</code>; InterSystems ODBC 2026.2.0.221 for Windows, <code>IRISODBC3564.dll</code>, x64, vendor installer from the <code>iris-driver-distribution</code> repository, registered as <code>InterSystems IRIS ODBC35</code>; <code>SQL_DRIVER_NAME</code> is <code>IrisODBC3564.DLL</code>, matched by the <code>irisodbc35</code> key, so generated ingest DDL names <code>VARCHAR(3641144)</code> — before that key the driver's own type name, <code>TEXT</code>, was used and the 5,000-row array ingest failed <code>[HY000] (460) [Iris ODBC] General error</code> or did not return; server the <code>iris-community</code> container under Docker Desktop; the entry ran unchanged; fetch 527,947/s against pyodbc 256,107/s, ingest 92,954/s against pyodbc 990/s; 4-core / 7.7 GB laptop, not comparable with the other Windows rows)</td>
 </tr>
 <tr>
 <td>mimer</td>
 <td>PASS</td>
 <td>not run (Mimer publishes a universal macOS client, 11.0.9E; the Linux route goes through an x86-64 shim, so this cell depends on that client's <code>SQLWCHAR</code> width under unixODBC)</td>
-<td>not run</td>
+<td>driver unavailable: Mimer SQL 11.0.9E for Windows (client and server in one 625 MB package, no client-only download) is released only through an e-mail form with a 24-hour link; not fetched</td>
 </tr>
 <tr>
 <td>sapase</td>
 <td>PASS</td>
-<td>PASS (<code>ASE (via ODBC) 16.00.0512</code>; FreeTDS 1.6 from Homebrew, <code>libtdsodbc.so</code>, arm64, TDS 5.0; server <code>datagrip/sybase:16.0</code>, amd64-emulated under Docker Desktop; driver name and <code>SQL_DBMS_NAME</code> match as on Linux, so the same three quirks apply and the workload sends no parameter array; a plain C array probe on 1.6 shows the row loss of 1.3.17 at the same sizes, the one difference being a <code>42000</code> / 701 diagnostic record, so the quirk stays; the entry ran unchanged)</td>
-<td>not run</td>
+<td>PASS (<code>ASE (via ODBC) 16.00.0512</code>; FreeTDS 1.6 from Homebrew, <code>libtdsodbc.so</code>, arm64, TDS 5.0; server <code>datagrip/sybase:16.0</code>, amd64-emulated under Docker Desktop; driver name and <code>SQL_DBMS_NAME</code> match as on Linux, so the same three quirks apply and the workload sends no parameter array; a plain C array probe on 1.6 shows the same row loss as 1.3.17 at the same sizes, so the quirk stays; the entry ran unchanged)</td>
+<td>PASS (<code>ASE (via ODBC) 16.00.0512</code>; FreeTDS 1.6, <code>tdsodbc.dll</code> x64 from the FreeTDS AppVeyor build of Branch-1_6, TDS 5.0, registered by hand; it reports <code>SQL_DRIVER_NAME</code> <code>libtdsodbc.so</code> on Windows as well, so the same three quirks apply; server <code>datagrip/sybase:16.0</code> under Docker Desktop; 4-core / 7.7 GB laptop, where 5,000 rows ingest at 143 rows/s against pyodbc's 161 and 8,000 rows fetch at 2,141 rows/s against 3,807; the entry ran unchanged)</td>
 </tr>
 </tbody>
 </table></div>
@@ -11451,7 +11452,7 @@ ODBC is the first bridge; the name leaves room for the others.</p>
 <td>done</td>
 </tr>
 <tr>
-<td>2026-12-04 batch: InterSystems IRIS, Mimer SQL and SAP ASE (through FreeTDS) verified on Linux — 56 entries; InterSystems IRIS and SAP ASE pass on macOS as well; the Mimer SQL macOS cell and the three Windows cells are not run yet</td>
+<td>2026-12-04 batch: InterSystems IRIS, Mimer SQL and SAP ASE (through FreeTDS) verified on Linux — 56 entries; InterSystems IRIS and SAP ASE pass on macOS and on Windows as well; Mimer SQL is not run on macOS yet and has no obtainable driver package on Windows</td>
 <td>done</td>
 </tr>
 <tr>
@@ -11704,6 +11705,13 @@ before it is filed.</p>
 <td><a href="https://github.com/opensearch-project/sql-odbc/pull/138">opensearch-project/sql-odbc#138</a></td>
 <td>Fix PR: on Linux and macOS the default log directory was <code>C:\</code>, written into <code>[OpenSearch Unicode]</code> in <code>odbcinst.ini</code> on every connection without a <code>LogOutput</code>; where the user can write that file (root, a user-owned file through <code>ODBCSYSINI</code>, <code>~/Library/ODBC/odbcinst.ini</code>), the driver wrote no log files from the second connection on, and a <code>LogOutput</code> written into the section by hand lasted one connection. The fix keeps <code>C:\</code> on Windows and leaves the stored value alone elsewhere. Found while answering the doc review of <a href="https://github.com/opensearch-project/documentation-website/pull/13491">opensearch-project/documentation-website#13491</a>, with repeated-connection tests on Ubuntu and macOS.</td>
 <td><strong>merged 2026-11-26</strong> by the driver maintainer, the day after it was opened; verified here on a Linux build of main the same day (240 connections across four <code>odbcinst.ini</code> layouts, as root and as a regular user); ships in the next sql-odbc release</td>
+</tr>
+<tr>
+<td>2026-12-04</td>
+<td>FreeTDS ODBC</td>
+<td><a href="https://github.com/FreeTDS/freetds/pull/757">FreeTDS/freetds#757</a></td>
+<td>Fix PR: with a parameter array, <code>SQLExecute</code> reports a set as successful that the server never executed. SAP ASE aborts a whole batch at the first error and answers with a single <code>DONE</code>; <code>odbc_SQLExecute</code> gives it to set 0 and then marks the next set <code>SQL_PARAM_SUCCESS</code> and counts it as processed. Seen as an insert of 3,000 sets that outgrew the server's procedure cache (701): <code>SQL_SUCCESS_WITH_INFO</code> with the 701 record, set 0 <code>SQL_PARAM_ERROR</code>, set 1 <code>SQL_PARAM_SUCCESS</code>, 2 sets processed, no row stored. The fix marks the sets after the last answer <code>SQL_PARAM_UNUSED</code> and does not count them, with a case in the driver's own <code>array</code> test. Reproduced in plain C on 1.3.17 and on master against ASE 16.0 SP02 (two columns: 2,000 sets stored, 3,000 not; five columns: 1,000 stored, 2,000 not), and on 1.6 on macOS; found 2026-11-27.</td>
+<td><strong>open</strong></td>
 </tr>
 <tr>
 <td>2026-08-28</td>
@@ -12144,11 +12152,6 @@ time allows, and a reproduction contributed by anyone is welcome.</p>
 <td><code>questdb/tests/test_qwp.py</code> (<code>test_get_table_schema_matches_result_schema</code> compares list types loosely), the 2026-10-27 note</td>
 </tr>
 <tr>
-<td>FreeTDS 1.3.17 and 1.6 ODBC (<code>libtdsodbc</code>) against SAP ASE 16.0 SP02, TDS 5.0</td>
-<td>A parameter array is sent to ASE as one batch. When the batch outgrows the server's procedure cache, ASE refuses it with 701 and stores nothing; FreeTDS then returns <code>SQL_SUCCESS_WITH_INFO</code> with no diagnostic record, marks set 0 <code>SQL_PARAM_ERROR</code> and set 1 <code>SQL_PARAM_SUCCESS</code>, and processes no further sets, so one row is reported stored that was not. Reproduced with a plain C program at about 3,000 rows of two columns and at 2,000 rows of five, stock server configuration. Found 2026-11-27 on 1.3.17. FreeTDS 1.6 (Homebrew, macOS arm64), measured the same way on 2026-12-04, behaves the same at the same sizes (two columns: 2,000 sets stored, 3,000 not; five columns: 1,000 stored, 2,000 not) with one difference: it attaches a diagnostic record, <code>42000</code> native 701. The return code is still <code>SQL_SUCCESS_WITH_INFO</code> and the status array still reports set 1 stored.</td>
-<td><code>COMPATIBILITY.md</code> (SAP ASE row); <code>tests/compat/README.md</code></td>
-</tr>
-<tr>
 <td>FreeTDS 1.3.17 ODBC (<code>libtdsodbc</code>) against SAP ASE, TDS 5.0</td>
 <td>A NULL parameter bound <code>SQL_C_BIT</code> / <code>SQL_BIT</code> trips an assertion in <code>tds_generic_put</code> (<code>curcol-&gt;column_varint_size</code>) and aborts the process; TDS 5.0 has no nullable bit. Found 2026-11-27.</td>
 <td><code>COMPATIBILITY.md</code> (SAP ASE row)</td>
@@ -12165,7 +12168,7 @@ time allows, and a reproduction contributed by anyone is welcome.</p>
 </tr>
 <tr>
 <td>InterSystems IRIS ODBC 2026.1.0.234 (<code>libirisodbcuw35.so</code>, Linux)</td>
-<td>A column-wise parameter array into a <code>LONGVARCHAR</code> (stream) column never returns: a 1,000-row insert of <code>(BIGINT, LONGVARCHAR)</code> leaves the server process waiting in <code>READ</code>, while the same array into a <code>VARCHAR</code> column completes at once. Found 2026-11-27.</td>
+<td>A column-wise parameter array into a <code>LONGVARCHAR</code> (stream) column never returns: a 1,000-row insert of <code>(BIGINT, LONGVARCHAR)</code> leaves the server process waiting in <code>READ</code>, while the same array into a <code>VARCHAR</code> column completes at once. Found 2026-11-27. The Windows driver (2026.2.0.221, <code>IRISODBC3564.dll</code>), whose name for the type is <code>TEXT</code>, does the same at 5,000 rows, once as <code>[HY000] (460) General error</code> and once as a call that did not return (2026-12-04).</td>
 <td><code>COMPATIBILITY.md</code> (InterSystems IRIS row); <code>tests/compat/README.md</code></td>
 </tr>
 <tr>
@@ -12452,7 +12455,7 @@ partition column. Set <code>adbc.odbc.partitions</code>. See
 <h2 id="compatibility">Compatibility</h2>
 <h3 id="which-databases-are-known-to-work">Which databases are known to work?</h3>
 <p>56 databases are verified on Linux by one identical workload; 47 of them also pass on macOS
-and 48 on Windows. The full matrix with per-driver notes is in
+and 50 on Windows. The full matrix with per-driver notes is in
 <a href="#compatibility"><code>docs/COMPATIBILITY.md</code></a>. It spans SQLite, DuckDB,
 PostgreSQL and its wire-compatible forks (CockroachDB, YugabyteDB, TimescaleDB,
 Citus, CrateDB, QuestDB, RisingWave, Materialize, openGauss, Cloudberry, YDB,
