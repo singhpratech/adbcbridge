@@ -1465,7 +1465,7 @@
         },
         "macos_arm64": {
           "status": "pass",
-          "detail": "`ASE (via ODBC) 16.00.0512`; FreeTDS 1.6 from Homebrew, `libtdsodbc.so`, arm64, TDS 5.0; server `datagrip/sybase:16.0`, amd64-emulated under Docker Desktop; driver name and `SQL_DBMS_NAME` match as on Linux, so the same three quirks apply and the workload sends no parameter array \u2014 whether FreeTDS 1.6 handles the array case that 1.3.17 loses a row on is not measured; the entry ran unchanged"
+          "detail": "`ASE (via ODBC) 16.00.0512`; FreeTDS 1.6 from Homebrew, `libtdsodbc.so`, arm64, TDS 5.0; server `datagrip/sybase:16.0`, amd64-emulated under Docker Desktop; driver name and `SQL_DBMS_NAME` match as on Linux, so the same three quirks apply and the workload sends no parameter array; a plain C array probe on 1.6 shows the row loss of 1.3.17 at the same sizes, the one difference being a `42000` / 701 diagnostic record, so the quirk stays; the entry ran unchanged"
         },
         "windows_x64": {
           "status": "not-run",

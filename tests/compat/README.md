@@ -8015,6 +8015,13 @@ Measured on a stock ASE 16.0 SP02 configuration with a plain C program, no adbcB
 no pyodbc in the picture: it happens from about 3,000 rows of two columns and already at
 2,000 rows of five. In the matrix it showed as 4,999 rows where 5,000 were ingested.
 
+That is FreeTDS 1.3.17. FreeTDS 1.6 (Homebrew on macOS arm64, the same server image),
+measured with the same kind of program, behaves the same at the same sizes: two columns
+store 2,000 sets and nothing at 3,000, five columns store 1,000 and nothing at 2,000. The
+one difference is a diagnostic record, `42000` with native error 701, where 1.3.17 gives
+none. The return code is still `SQL_SUCCESS_WITH_INFO`, set 0 is `SQL_PARAM_ERROR`, set 1
+`SQL_PARAM_SUCCESS`, and the later sets are never written.
+
 The bridge therefore does not use parameter arrays with this driver and server
 (`no_param_arrays`): each row is its own execute, and an error on any row is reported for
 that row. It was also the faster path there: 3,783 rows/s against 2,079 rows/s for
@@ -8044,8 +8051,8 @@ arrays, five columns, 2,000 rows.
   are a syntax error (156).
 * macOS arm64: the entry passes unchanged with Homebrew's FreeTDS 1.6
   (`brew install freetds`; the library is `libtdsodbc.so` there too) against the same
-  server image under amd64 emulation. The quirks stay on for 1.6, so that run sends no
-  parameter array; the row loss above is measured on 1.3.17 only.
+  server image under amd64 emulation. The quirks stay on for 1.6, which loses the row
+  the same way (see the driver finding above).
 
 ### Clean up
 
