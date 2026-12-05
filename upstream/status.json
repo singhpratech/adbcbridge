@@ -1,7 +1,7 @@
 {
- "as_of": "2026-12-05T01:01:38Z",
+ "as_of": "2026-12-05T05:53:31Z",
  "window_days": 7,
- "count": 52,
+ "count": 53,
  "with_project_activity": 41,
  "fixed": 19,
  "items": [
@@ -1067,6 +1067,26 @@
    "reporter_comments": 1,
    "community_comments": 0,
    "last_activity": "2026-11-26T02:30:57Z",
+   "pulse": false
+  },
+  {
+   "project": "FreeTDS ODBC",
+   "repo": "FreeTDS/freetds",
+   "number": 757,
+   "url": "https://github.com/FreeTDS/freetds/pull/757",
+   "title": "odbc: Do not report a parameter set as successful if the batch was aborted",
+   "reported": "2026-12-04",
+   "reporter": "singhpratech",
+   "what": "Fix PR: with a parameter array, `SQLExecute` reports a set as successful that the server never executed. SAP ASE aborts a whole batch at the first error and answers with a single `DONE`; `odbc_SQLExecute` gives it to set 0 and then marks the next set `SQL_PARAM_SUCCESS` and counts it as processed. Seen as an insert of 3,000 sets that outgrew the server's procedure cache (701): `SQL_SUCCESS_WITH_INFO` with the 701 record, set 0 `SQL_PARAM_ERROR`, set 1 `SQL_PARAM_SUCCESS`, 2 sets processed, no row stored. The fix marks the sets after the last answer `SQL_PARAM_UNUSED` and does not count them, with a case in the driver's own `array` test. Reproduced in plain C on 1.3.17 and on master against ASE 16.0 SP02 (two columns: 2,000 sets stored, 3,000 not; five columns: 1,000 stored, 2,000 not), and on 1.6 on macOS; found 2026-11-27.",
+   "kind": "pull request",
+   "state": "open",
+   "closed_at": null,
+   "labels": [],
+   "reactions": 0,
+   "maintainer_events": [],
+   "reporter_comments": 0,
+   "community_comments": 0,
+   "last_activity": null,
    "pulse": false
   },
   {
