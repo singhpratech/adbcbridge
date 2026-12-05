@@ -8002,12 +8002,12 @@ ADBC_ODBC_DRIVER=$PWD/build/libadbc_driver_odbc.so python tests/compat/test_matr
 `SQL_DRIVER_NAME` is `libtdsodbc.so` and `SQL_DBMS_NAME` is `ASE`. The bridge quirks
 below apply only when both match, so FreeTDS against SQL Server is unaffected.
 
-### Driver finding: a parameter array past the procedure cache loses a row without an error
+### Driver finding: a parameter array past the procedure cache reports a row stored that was not
 
 FreeTDS sends a whole parameter array to ASE as one batch. Once that batch outgrows the
 server's procedure cache, ASE refuses it with 701 (*There is not enough procedure cache
 to run this procedure, trigger, or SQL batch*). FreeTDS then returns
-`SQL_SUCCESS_WITH_INFO` with no diagnostic record, marks parameter set 0
+`SQL_SUCCESS_WITH_INFO` with the 701 diagnostic record, marks parameter set 0
 `SQL_PARAM_ERROR` and set 1 `SQL_PARAM_SUCCESS`, and processes no further sets. Nothing
 was stored, so the set reported as successful is lost.
 
@@ -8015,12 +8015,17 @@ Measured on a stock ASE 16.0 SP02 configuration with a plain C program, no adbcB
 no pyodbc in the picture: it happens from about 3,000 rows of two columns and already at
 2,000 rows of five. In the matrix it showed as 4,999 rows where 5,000 were ingested.
 
-That is FreeTDS 1.3.17. FreeTDS 1.6 (Homebrew on macOS arm64, the same server image),
-measured with the same kind of program, behaves the same at the same sizes: two columns
-store 2,000 sets and nothing at 3,000, five columns store 1,000 and nothing at 2,000. The
-one difference is a diagnostic record, `42000` with native error 701, where 1.3.17 gives
-none. The return code is still `SQL_SUCCESS_WITH_INFO`, set 0 is `SQL_PARAM_ERROR`, set 1
-`SQL_PARAM_SUCCESS`, and the later sets are never written.
+That is FreeTDS 1.3.17. FreeTDS 1.6 (Homebrew on macOS arm64, the same server image) and
+a build of FreeTDS master (886e304c8, Linux), measured with the same kind of program,
+behave the same at the same sizes: two columns store 2,000 sets and nothing at 3,000, five
+columns store 1,000 and nothing at 2,000. In every case the return code is
+`SQL_SUCCESS_WITH_INFO` with one diagnostic record (`42000`, native error 701), set 0 is
+`SQL_PARAM_ERROR`, set 1 `SQL_PARAM_SUCCESS`, and the later sets are never written.
+
+The procedure cache is one way to get there, not the only one: ASE aborts a whole batch
+at the first error and answers with a single `DONE`, and FreeTDS marks the set after the
+last answer as successful. An `INSERT` whose first set overflows a `TINYINT` column gives
+the same two statuses.
 
 The bridge therefore does not use parameter arrays with this driver and server
 (`no_param_arrays`): each row is its own execute, and an error on any row is reported for
