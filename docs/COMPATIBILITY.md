@@ -15,7 +15,7 @@ unverified driver should be expected to work on the generic path *and* to have a
 two waiting. Bug reports with the driver name and SQLSTATE are what move rows from the
 second table to the first.
 
-The Verified table below is the Linux column, 56 entries; the macOS (45 of 56) and Windows (48 of 56)
+The Verified table below is the Linux column, 56 entries; the macOS (47 of 56) and Windows (48 of 56)
 columns, cell by cell, are under [Per operating system](#per-operating-system). Servers
 for the matrix: `docker compose -f tests/compat/docker-compose.yml up -d`. Per-database
 driver setup (root-free) and run commands:
@@ -165,9 +165,11 @@ each cell that depends on one says so) on a Windows 11 Home x64 machine (i9-1390
 19.44), which supersedes the earlier 7.7 GB-laptop pass — where the two differ, a driver
 version or one of those fixes is the reason and the cell says so. The seven entries added on
 2026-09-03 (SingleStore, SAP HANA Express, Exasol, Altibase, Kinetica, Ingres, Db2 for i) have
-the cells shown after them, and the three added on 2026-12-04 (InterSystems IRIS, Mimer SQL,
-SAP ASE through FreeTDS) are verified on Linux, their macOS and Windows cells not run yet; the
-per-OS counts quoted elsewhere — 56 on Linux, 45 on macOS, 48 on Windows — are the PASS cells
+the cells shown after them. The three added on 2026-12-04 (InterSystems IRIS, Mimer SQL,
+SAP ASE through FreeTDS) are verified on Linux, and InterSystems IRIS and SAP ASE on macOS the
+same day (macOS 27.2.1 on arm64, unixODBC 2.3.14 from Homebrew); the Mimer SQL macOS cell and
+the three Windows cells are not run yet. The
+per-OS counts quoted elsewhere — 56 on Linux, 47 on macOS, 48 on Windows — are the PASS cells
 of this table. One result per entry per OS:
 `PASS (server version)`; `FAIL: <first error>`; `driver unavailable: <what the vendor ships
 for that OS/arch>`; `not runnable here: <why>` — the last two are facts about the platform,
@@ -235,9 +237,9 @@ checked in CI, so it cannot drift from what is written here.
 | kinetica | PASS (read) | driver unavailable: the server image ships Linux and Windows ODBC clients only (`/opt/gpudb/downloads`) | **FAIL** on this tree — the Windows driver (`KineticaODBC.dll` 7.1.9.16, `windows-odbc-client.zip` from the server image, registered as `Kinetica ODBC 7.1`) exports the W entry points but transcodes W statement text through the ANSI code page inside itself: the literal `'héllo 🚀'` lands as cp1252 bytes and every later read of that row fails `HY000 (50311)` "Error converting invalid input with source encoding UTF-8 using ICU", identical through pyodbc; its narrow statement path hands UTF-8 through byte for byte and its wide fetch is correct (its narrow fetch is not, so the Ignite treatment does not fit). With `narrow_sql` set in the Kinetica quirk block on Windows the entry passes — `Kinetica (via ODBC) 7.1.9.33`, fetch 450–480k rows/s — a proposed bridge fix, not yet in this tree. Any Windows host also needs `enable_worker_http_servers = false` in the server's `gpudb.conf`: the driver's multi-head inserter dials the container-internal worker URLs the server advertises |
 | ingres | PASS | driver unavailable: Actian Client for macOS is x86_64 only, no arm64 build | **FAIL** (astral check): Actian Client 1.5.0 for Windows (`CAIIOD35.DLL` 3.50.1211, registered as `Ingres`, from esd.actian.com behind a login, `setup.exe` with a response file — a bare msi installs no driver) negotiates the server's `ISO88591` with Ingres 10.1 — declaring `UTF8` is refused, `E_GC2462` — and substitutes U+1F680 with `?` on every route, literal, wide or narrow parameter, pyodbc identical; the Linux driver passes the UTF-8 bytes through, this one honours the negotiated set. On this tree the failure surfaces earlier as a session abort on the two-row array INSERT (`08S01 … The connection to the server has been aborted`, server `E_CLFE07_BS_READ_ERR`), because the bridge's `iiodbcdriver` key does not match the Windows driver name and the Windows tail leaves the wide path on: extending the key to `caiiod35` and exempting it from that tail turns the abort into the honest `AssertionError: héllo ?` — a proposed one-line fix, not in this tree. Client setup a Windows host needs before any of that: a vnode (`netutil`) with `encryption_mode off` (the 1.5 client defaults Net encryption on, the 10.1 server has no mechanism, `E_GC1004`), `character_set ISO88591`, and `II_TIMEZONE_NAME=GMT` in the environment (the installer writes `America-New_York`, which its own `config.dat` cannot map) |
 | ibmi | PASS | PASS (`DB2/400 SQL (via ODBC) 07.05.0015`; IBM i Access ODBC for macOS 1.1.0.29, `libcwbodbc.dylib` 07.01.029, arm64 slice, installed to `/Library/IBMiAccess` by an administrator — the package has no unprivileged install and the driver aborts on sign-on without its message catalogues; PUB400.COM over the plain host-server ports, `SSL=0`, because this driver's TLS path segfaults inside `SQLDriverConnect` whenever pyarrow's libraries are loaded in the same process, bisected to that combination alone, see `UPSTREAM.md`; the `Driver=` value must stay within 35 characters here too) | driver unavailable: the IBM i Access Client Solutions Windows Application Package — the only carrier of `cwbodbc.dll` — is behind an IBM export-control review of the downloading IBM ID, still pending; the entry itself needs nothing else and runs the moment the package lands |
-| iris | PASS | not run | not run |
-| mimer | PASS | not run | not run |
-| sapase | PASS | not run | not run |
+| iris | PASS | PASS (`InterSystems IRIS (via ODBC) InterSystems IRIS Version 2026.1.0.234 xDBC Protocol Version 69`; InterSystems ODBC 2026.2.0.221 for macOS, `libirisodbcuw35.so`, arm64, from the macOS tarball in InterSystems' `iris-driver-distribution` repository, used unpacked with no install; the driver reports the same file name as on Linux, so the same two quirks apply; server the arm64 `iris-community` container; the entry ran unchanged) | not run |
+| mimer | PASS | not run (Mimer publishes a universal macOS client, 11.0.9E; the Linux route goes through an x86-64 shim, so this cell depends on that client's `SQLWCHAR` width under unixODBC) | not run |
+| sapase | PASS | PASS (`ASE (via ODBC) 16.00.0512`; FreeTDS 1.6 from Homebrew, `libtdsodbc.so`, arm64, TDS 5.0; server `datagrip/sybase:16.0`, amd64-emulated under Docker Desktop; driver name and `SQL_DBMS_NAME` match as on Linux, so the same three quirks apply and the workload sends no parameter array — whether FreeTDS 1.6 handles the array case that 1.3.17 loses a row on is not measured; the entry ran unchanged) | not run |
 
 ## Older releases of verified engines
 

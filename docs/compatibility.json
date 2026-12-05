@@ -3,7 +3,7 @@
   "about": "Which databases adbcBridge is verified against, per operating system, with the driver quirks each entry needs. Generated from docs/COMPATIBILITY.md and the harness in tests/compat/test_matrix.py; do not edit by hand. Deliberately carries no\n                  generation date or commit: CI regenerates it and diffs, so the output has to be\n                  reproducible, and git records when it changed.",
   "counts": {
     "linux": 56,
-    "macos_arm64": 45,
+    "macos_arm64": 47,
     "windows_x64": 48,
     "databases": 56
   },
@@ -1416,8 +1416,8 @@
           "detail": null
         },
         "macos_arm64": {
-          "status": "not-run",
-          "detail": null
+          "status": "pass",
+          "detail": "`InterSystems IRIS (via ODBC) InterSystems IRIS Version 2026.1.0.234 xDBC Protocol Version 69`; InterSystems ODBC 2026.2.0.221 for macOS, `libirisodbcuw35.so`, arm64, from the macOS tarball in InterSystems' `iris-driver-distribution` repository, used unpacked with no install; the driver reports the same file name as on Linux, so the same two quirks apply; server the arm64 `iris-community` container; the entry ran unchanged"
         },
         "windows_x64": {
           "status": "not-run",
@@ -1464,8 +1464,8 @@
           "detail": null
         },
         "macos_arm64": {
-          "status": "not-run",
-          "detail": null
+          "status": "pass",
+          "detail": "`ASE (via ODBC) 16.00.0512`; FreeTDS 1.6 from Homebrew, `libtdsodbc.so`, arm64, TDS 5.0; server `datagrip/sybase:16.0`, amd64-emulated under Docker Desktop; driver name and `SQL_DBMS_NAME` match as on Linux, so the same three quirks apply and the workload sends no parameter array \u2014 whether FreeTDS 1.6 handles the array case that 1.3.17 loses a row on is not measured; the entry ran unchanged"
         },
         "windows_x64": {
           "status": "not-run",

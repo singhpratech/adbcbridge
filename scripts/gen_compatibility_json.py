@@ -253,7 +253,7 @@ def main() -> int:
     counts["databases"] = len(databases)
 
     # The guard: the README and the site quote these, and they have drifted before.
-    expected = {"databases": 56, "linux": 56, "macos_arm64": 45, "windows_x64": 48}
+    expected = {"databases": 56, "linux": 56, "macos_arm64": 47, "windows_x64": 48}
     if counts != {**counts, **expected} or any(counts[k] != v for k, v in expected.items()):
         sys.exit(
             "counted %s but this script expects %s -- if the matrix really changed, update "

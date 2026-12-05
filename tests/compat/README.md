@@ -7814,6 +7814,10 @@ characters wide, and reads them back whole.
   ```
 * The instance sizes its global buffers from the host's memory; the idle container used
   about 830 MB here.
+* macOS arm64: the entry passes unchanged with InterSystems' macOS ODBC tarball
+  (2026.2.0.221, from the `iris-driver-distribution` repository of
+  `intersystems-community`), unpacked with no install, under Homebrew's unixODBC. The
+  library has the same file name there, `libirisodbcuw35.so`, so both quirks apply.
 
 ### Clean up
 
@@ -8038,6 +8042,10 @@ arrays, five columns, 2,000 rows.
 * The entry's `setup` runs `SET QUOTED_IDENTIFIER ON`. Without it ASE reads a
   double-quoted name as a string literal, and the quoted identifiers of generated DDL
   are a syntax error (156).
+* macOS arm64: the entry passes unchanged with Homebrew's FreeTDS 1.6
+  (`brew install freetds`; the library is `libtdsodbc.so` there too) against the same
+  server image under amd64 emulation. The quirks stay on for 1.6, so that run sends no
+  parameter array; the row loss above is measured on 1.3.17 only.
 
 ### Clean up
 

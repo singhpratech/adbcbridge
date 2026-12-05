@@ -282,7 +282,7 @@ partition column. Set `adbc.odbc.partitions`. See
 
 ### Which databases are known to work?
 
-56 databases are verified on Linux by one identical workload; 45 of them also pass on macOS
+56 databases are verified on Linux by one identical workload; 47 of them also pass on macOS
 and 48 on Windows. The full matrix with per-driver notes is in
 [`docs/COMPATIBILITY.md`](../COMPATIBILITY.md). It spans SQLite, DuckDB,
 PostgreSQL and its wire-compatible forks (CockroachDB, YugabyteDB, TimescaleDB,
