@@ -8025,7 +8025,8 @@ columns store 1,000 and nothing at 2,000. In every case the return code is
 The procedure cache is one way to get there, not the only one: ASE aborts a whole batch
 at the first error and answers with a single `DONE`, and FreeTDS marks the set after the
 last answer as successful. An `INSERT` whose first set overflows a `TINYINT` column gives
-the same two statuses.
+the same two statuses. A fix is proposed upstream as
+[FreeTDS/freetds#757](https://github.com/FreeTDS/freetds/pull/757).
 
 The bridge therefore does not use parameter arrays with this driver and server
 (`no_param_arrays`): each row is its own execute, and an error on any row is reported for
