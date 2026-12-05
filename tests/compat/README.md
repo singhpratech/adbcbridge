@@ -7790,7 +7790,22 @@ Windows and for none other on Linux.
 `SQLGetTypeInfo(SQL_LONGVARCHAR)` names `LONGVARCHAR`, which IRIS stores as a character
 stream, and a parameter array into a stream column never returns: a 1,000-row ingest of
 `(BIGINT, LONGVARCHAR)` never came back, the server process waiting in `READ` for
-data the driver had not sent. The same arrays into a `VARCHAR` column go in at once. The
+data the driver had not sent. The same arrays into a `VARCHAR` column go in at once.
+
+A plain ODBC program (2026-12-05) places it more exactly. What decides is the type the
+string parameter is declared with, not the column:
+
+| parameter declared as | column | sets | result |
+|---|---|---|---|
+| `SQL_LONGVARCHAR` | `LONGVARCHAR` | 978 | `SQL_SUCCESS` in 0.04 s, 978 rows |
+| `SQL_LONGVARCHAR` | `LONGVARCHAR` | 979 | `SQLExecDirect` does not return |
+| `SQL_LONGVARCHAR` | `VARCHAR(100)` | 979 | does not return |
+| `SQL_VARCHAR` | `LONGVARCHAR` | 5,000 | `SQL_SUCCESS` in 0.14 s, 5,000 rows |
+
+The boundary is the same with values of 7 and of 100 characters and with `SQL_C_WCHAR` /
+`SQL_WLONGVARCHAR`; with 200-character values 1,199 sets still returned. The bridge
+declares a parameter after its column, so a stream column gets `SQL_LONGVARCHAR`, and
+the quirk keeps generated tables off the stream type instead. The
 widest `VARCHAR` the driver reports is 4,096 characters, but the server accepts any
 length up to its long-string limit of 3,641,144 characters, so the DDL that `adbc_ingest`
 generates for an Arrow string column asks for that (`ddl_string_type_name`). The entry's
@@ -7800,8 +7815,10 @@ characters wide, and reads them back whole.
 ### Other things worth knowing
 
 * `ASCII()` is described as `SQL_SMALLINT` but returns UTF-16 code units, up to 65,535.
-  A value above 32,767 does not fit the int16 the column is read as (55357, the high
-  surrogate of the emoji, came back as 0). Cast it to `INTEGER` in the query.
+  A value above 32,767 does not fit the int16 the column is read as: for 55357, the high
+  surrogate of the emoji, a plain `SQLGetData` or `SQLFetch` as `SQL_C_SSHORT` is refused
+  with `[HY019] Numeric value out of range` (native 22003), and through the bridge the
+  value came back as 0. Cast it to `INTEGER` in the query.
 * A client that is killed mid-statement leaves its server process alive and holding its
   locks: a later `DROP TABLE` waits ten seconds and fails, and `CREATE TABLE` says the
   table exists. List the processes with `^%SS` in the `%SYS` namespace and end the stale
