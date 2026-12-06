@@ -1,5 +1,5 @@
 {
- "as_of": "2026-12-05T05:53:31Z",
+ "as_of": "2026-12-06T15:45:15Z",
  "window_days": 7,
  "count": 53,
  "with_project_activity": 41,
@@ -478,7 +478,7 @@
    "labels": [],
    "reactions": 1,
    "maintainer_events": [],
-   "reporter_comments": 0,
+   "reporter_comments": 1,
    "community_comments": 0,
    "last_activity": null,
    "pulse": false
@@ -1343,7 +1343,7 @@
    "what": "Affected-row count, open since 2021: still 0 (not −1) for every write on 1.5.5 against 26.7.5.10; noted that the server already sends `written_rows` in `X-ClickHouse-Summary` on every HTTP response by default, which the driver could surface.",
    "kind": "comment on existing issue",
    "state": "fixed",
-   "closed_at": "2026-09-15T19:25:54Z",
+   "closed_at": "2026-12-06T15:35:48Z",
    "labels": [],
    "reactions": 3,
    "maintainer_events": [
@@ -1395,12 +1395,26 @@
      "at": "2026-11-26T19:26:53Z",
      "actor": "polyglotAI-bot",
      "label": "api-diagnostics"
+    },
+    {
+     "type": "reopened",
+     "at": "2026-12-06T15:22:47Z",
+     "actor": "laeg",
+     "reason": "reopened",
+     "commit": null
+    },
+    {
+     "type": "closed",
+     "at": "2026-12-06T15:35:48Z",
+     "actor": "laeg",
+     "reason": null,
+     "commit": null
     }
    ],
    "reporter_comments": 2,
    "community_comments": 0,
-   "last_activity": "2026-11-26T19:26:53Z",
-   "pulse": false
+   "last_activity": "2026-12-06T15:35:48Z",
+   "pulse": true
   },
   {
    "project": "OpenLink Virtuoso",
