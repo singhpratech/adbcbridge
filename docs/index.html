@@ -6988,6 +6988,10 @@ fetches measure the same as calling the native driver directly (the same
 <td><code>sqlite</code> (the <code>Database=</code> path)</td>
 </tr>
 <tr>
+<td><code>uri=Driver=…libduckdb_odbc.so;Database=…</code></td>
+<td><code>duckdb</code> (the <code>Database=</code> path)</td>
+</tr>
+<tr>
 <td><code>dsn=…</code></td>
 <td>whatever the DSN's <code>Driver=</code> in <code>odbc.ini</code> maps to</td>
 </tr>
@@ -6997,6 +7001,12 @@ fetches measure the same as calling the native driver directly (the same
 </tr>
 </tbody>
 </table></div>
+<p>The native driver is found the way the ADBC driver manager finds one: a driver
+manifest (<code>duckdb.toml</code> in <code>~/.config/adbc/drivers</code> or <code>/etc/adbc/drivers</code>, as <code>dbc</code>
+installs it), a Python wheel next to the driver manager, or a path you name. A manifest's
+<code>[Driver] entrypoint</code> is honoured, which DuckDB needs: its library exports
+<code>duckdb_adbc_init</code> and neither of the names the driver manager derives from a file name.
+A DuckDB library named by path with no manifest is asked for that entrypoint as well.</p>
 <h2 id="the-delegated-connection-is-the-connection-you-configured">The delegated connection is the connection you configured</h2>
 <p>Rebuilding a native URI out of an ODBC connection string is only safe if every
 keyword is accounted for. Dropping <code>SSLmode=verify-full</code> would turn a verified
@@ -9035,7 +9045,7 @@ MySQL-wire warehouse matches <code>myodbc</code> and then a server probe narrows
 <tr>
 <td><code>duckdb</code></td>
 <td>DuckDB</td>
-<td><code>min_buffer_rows=2048</code>, <code>getdata_repair=false</code>, <code>getdata_bound=false</code>, <code>bool_param_as_int</code>, <code>decimal_param_as_varchar</code>, <code>no_describe_param</code>, <code>no_param_arrays</code></td>
+<td><code>min_buffer_rows=2048</code>, <code>getdata_repair=false</code>, <code>getdata_bound=false</code>, <code>bool_param_as_int</code>, <code>decimal_param_as_varchar</code>, <code>no_describe_param</code>, <code>no_param_arrays</code>, <code>decimal_numeric_struct</code> (driver 2.0.0.1 and later, checked at connect)</td>
 <td>Writes a full 2048-row vector into bound buffers regardless of array size; rejects <code>SQLSetPos</code>, so truncated values are unrecoverable; rejects <code>SQL_BIT</code> params; mis-scales <code>SQL_DECIMAL</code> params; <code>SQLDescribeParam</code> aborts the process; ignores the indicator array of a column-wise param array</td>
 </tr>
 <tr>
@@ -9398,6 +9408,11 @@ the one ANSI-only driver whose own narrow path is genuinely UTF-8.</p>
 <td><code>wchar_as_utf8</code></td>
 <td>bool</td>
 <td>The driver's SQLWCHAR is not UTF-16; use the narrow <code>SQL_C_CHAR</code> (UTF-8) path for strings both ways.</td>
+</tr>
+<tr>
+<td><code>decimal_numeric_struct</code></td>
+<td>bool</td>
+<td>Read <code>DECIMAL</code> / <code>NUMERIC</code> columns as <code>SQL_C_NUMERIC</code> (<code>SQL_NUMERIC_STRUCT</code>) instead of text, for a driver that fills the struct exactly and whose text conversion is the slow part of a read. DuckDB only, and only after a probe at connect has read two known values back correctly: DuckDB ODBC before 2.0.0.1 drops trailing fractional zeros from the struct (<code>-1.00</code> comes back as -0.01), so those versions stay on text. Four <code>DECIMAL(15,2)</code> columns over 6,001,215 rows: 11.3 s as text, 1.4 s as structs.</td>
 </tr>
 <tr>
 <td><code>wide_text</code></td>
