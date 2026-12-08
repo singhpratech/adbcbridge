@@ -134,7 +134,7 @@ Not verified; expected to work on the generic path.
 | Database | Driver | What it takes |
 |---|---|---|
 | Snowflake | Snowflake ODBC | trial account |
-| Google BigQuery | Simba ODBC for BigQuery | GCP project |
+| Google BigQuery | Simba ODBC for BigQuery | GCP project. Reads were checked on 2026-12-07 with driver 3.4.4.1008 on Linux: all sixteen columns of 6,001,215 TPC-H `lineitem` rows (`INTEGER`, `NUMERIC`, `DATE`, `STRING`) equal the BigQuery Python client's, and so do strings up to 70,000 characters (see `bench/BENCHMARKS.md`). The write workload has not been run, so it stays in this table. |
 | Amazon Redshift / Athena | Amazon ODBC drivers | AWS account |
 | Databricks | Simba Spark ODBC | workspace |
 | Azure Synapse / SQL Database | msodbcsql 18 | Azure subscription (same driver as SQL Server — the verified one) |
