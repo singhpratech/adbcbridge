@@ -2016,8 +2016,8 @@ on DuckDB. Same query and method: `SELECT * FROM lineitem` on TPC-H SF1 (6,001,2
 16 columns: four `BIGINT`, four `DECIMAL(15,2)`, three `DATE`, five `VARCHAR`), every
 record batch consumed, seven iterations, mean of iterations 3-7. DuckDB 2.0.1 (Python
 package and its ADBC driver), DuckDB ODBC 2.0.1.0, adbc-driver-manager 1.13.0, PyArrow
-26.0.1, arrow-odbc 10.7.1, pyodbc 5.5.0; turbodbc has no wheel for this Python and was
-not run. The machine was not idle, so read the figures to two digits.
+26.0.1, arrow-odbc 10.7.1, pyodbc 5.5.0; turbodbc 5.4.0 was added on 2026-12-08 and has
+its own table below. The machine was not idle, so read the figures to two digits.
 
 | Client | Time | Relative to DuckDB's ADBC driver |
 |---|---|---|
@@ -2049,14 +2049,54 @@ What remains over ODBC is the driver's own cost per value: a plain C program tha
 the same columns and does nothing with them takes the same time as the bridge, column type
 by column type (integers 1.3 s, dates 0.6 s, strings 4.0 s).
 
+### turbodbc: the fetch does not end (2026-12-08)
+
+turbodbc 5.4.0 is on PyPI as source only and was built here against PyArrow 26.0.1.
+The published comparison reports it as timed out after 30 minutes on DuckDB. On DuckDB
+ODBC 2.0.1.0 its Arrow fetch does not end at any row count: a query of 1,000 rows
+(`SELECT * FROM lineitem LIMIT 1000`) was stopped after 25 s and 434,691 `SQLFetchScroll`
+calls under the driver manager's trace, two of them `SQL_SUCCESS` and the rest `SQL_NO_DATA`.
+
+At the end of a result the driver returns `SQL_NO_DATA` and leaves the rows-fetched
+buffer (`SQL_ATTR_ROWS_FETCHED_PTR`) at the last rowset's count, where ODBC sets it to 0
+("except when SQL_NO_DATA is returned, in which case the value in the rows fetched buffer
+is set to 0", `SQLFetch`). turbodbc takes the end of a result from that count and not
+from the return code, so it takes the last rowset as fetched again, without end. A plain
+C program shows the driver's half with no client library in the stack: ten rows
+(`SELECT * FROM range(10)`), a rowset of four, one bound column, six fetches:
+
+```
+fetch 1: SQL_SUCCESS   rows fetched = 4
+fetch 2: SQL_SUCCESS   rows fetched = 4
+fetch 3: SQL_SUCCESS   rows fetched = 2
+fetch 4: SQL_NO_DATA   rows fetched = 2
+fetch 5: SQL_NO_DATA   rows fetched = 2
+fetch 6: SQL_NO_DATA   rows fetched = 2
+```
+
+`SQLFetch` and `SQLFetchScroll` answer the same way. adbcBridge ends a result on the
+return code, which is why it finishes on this driver.
+
+Leaving turbodbc's loop by hand once the 6,001,215th row has arrived (`turbodbc-stop` in
+the script) gives the time it needs for the rows themselves. Measured in one session on
+2026-12-08, on a quieter machine than the table above:
+
+| Client (2026-12-08) | Time | Relative to DuckDB's ADBC driver |
+|---|---|---|
+| DuckDB ADBC driver | 0.47 s | 1× |
+| adbcBridge over DuckDB ODBC (`adbc.odbc.delegate=never`) | 7.2 s | 15× |
+| turbodbc over DuckDB ODBC, loop left at the last row | 13.5 s | 29× |
+| turbodbc over DuckDB ODBC, as published | does not end | — |
+
 ### Reproduce
 
 ```sh
 python -c "import duckdb; c = duckdb.connect('tpch1.duckdb'); c.execute('INSTALL tpch'); c.execute('LOAD tpch'); c.execute('CALL dbgen(sf=1)')"
 export DUCKDB_FILE=tpch1.duckdb DUCKDB_ODBC_DRIVER=/path/to/libduckdb_odbc.so
-for c in adbc-duckdb duckdb-python adbcbridge-delegated adbcbridge-odbc arrow-odbc pyodbc; do
+for c in adbc-duckdb duckdb-python adbcbridge-delegated adbcbridge-odbc arrow-odbc pyodbc turbodbc-stop; do
   python bench/duckdb_lineitem.py $c
 done
+Q="SELECT * FROM lineitem LIMIT 1000" ROWS=1000 timeout 25 python bench/duckdb_lineitem.py turbodbc 1   # does not end
 ```
 
 ## BigQuery: TPC-H lineitem through every route
@@ -2126,6 +2166,33 @@ buffer boundary (ASCII, two-byte and four-byte characters, NULLs) equal it in th
 mode. The plain-C floor for the five string columns is 14.0 s in a block and 15.8 s in a
 one-row rowset with the columns bound, so what is left over ODBC is the driver's.
 
+### A rerun on a quieter machine, with turbodbc (2026-12-08)
+
+The table was loaded into a new dataset the next morning and the clients run one after
+another on the same host and connection, with little else running and turbodbc 5.4.0
+added (built from source, autocommit on). Seven iterations, mean of iterations 3-7:
+
+| Client (2026-12-08) | Time | Relative to the Foundry ADBC driver |
+|---|---|---|
+| ADBC Driver Foundry BigQuery driver 1.15.0 | 6.1 s | 1× |
+| turbodbc over Google's ODBC driver | 35.2 s | 5.8× |
+| arrow-odbc over Google's ODBC driver | 35.7 s | 5.9× |
+| adbcBridge over Google's ODBC driver, block mode (`adbc.odbc.max_bind_bytes=131072`) | 35.9 s | 5.9× |
+| adbcBridge over Google's ODBC driver, default | 39.9 s | 6.5× |
+
+The ADBC driver was run first and last (6.2 s and 5.9 s). turbodbc finishes on this
+driver, and the three clients that bind in blocks are within a second of one another.
+The first run of the default mode had one iteration of 87 s among six of 38.0 to 39.4 s,
+so that client was run again and the second run is the figure in the table.
+
+The default mode before and after the change, on this quieter machine, in alternating
+rounds (three rounds a build, three iterations a round, every iteration counted):
+
+| Alternating rounds, 2026-12-08 | Time |
+|---|---|
+| adbcBridge default, before the change | 48.7 s |
+| adbcBridge default, after the change | 38.9 s |
+
 ### Reproduce
 
 ```sh
@@ -2134,7 +2201,7 @@ export GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json
 export BIGQUERY_ODBC_DRIVER=/path/to/lib/libgooglebigqueryodbc_sb64.so
 export SIMBAGOOGLEBIGQUERYODBCINI=/path/to/simba.googlebigqueryodbc.ini   # DriverManagerEncoding=UTF-16
 export BIGQUERY_ADBC_DRIVER=/path/to/libadbc_driver_bigquery.so           # dbc install bigquery
-for c in adbc-bigquery-foundry bigquery-python adbc-bigquery adbcbridge-odbc arrow-odbc pyodbc; do
+for c in adbc-bigquery-foundry bigquery-python adbc-bigquery adbcbridge-odbc arrow-odbc turbodbc pyodbc; do
   python bench/bigquery_lineitem.py $c
 done
 BRIDGE_OPTS=adbc.odbc.max_bind_bytes=131072 python bench/bigquery_lineitem.py adbcbridge-odbc

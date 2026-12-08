@@ -14,7 +14,7 @@ writes), a service-account key that can read it, and Google's ODBC driver for Bi
     python bench/bigquery_lineitem.py <client> [iterations]
 
 clients: bigquery-python, adbc-bigquery, adbc-bigquery-foundry (needs BIGQUERY_ADBC_DRIVER,
-the library `dbc install bigquery` unpacks), adbcbridge-odbc, arrow-odbc, pyodbc.
+the library `dbc install bigquery` unpacks), adbcbridge-odbc, arrow-odbc, pyodbc, turbodbc.
 BRIDGE_OPTS=key=value,key=value adds adbcBridge options, e.g.
 BRIDGE_OPTS=adbc.odbc.max_bind_bytes=131072 for the block-fetch mode.
 """
@@ -100,8 +100,20 @@ def run_pyodbc():
         return n
     return one
 
+def run_turbodbc():
+    # autocommit on: with it off the driver sends a transaction statement BigQuery refuses
+    import turbodbc
+    con = turbodbc.connect(connection_string=CONN, turbodbc_options=turbodbc.make_options(autocommit=True))
+    cur = con.cursor()
+    def one():
+        cur.execute(Q); n = 0
+        for t in cur.fetcharrowbatches():
+            n += t.num_rows
+        return n
+    return one
+
 clients = {"adbc-bigquery": run_adbc_bigquery, "adbc-bigquery-foundry": run_adbc_bigquery_foundry, "bigquery-python": run_bq_python,
-           "adbcbridge-odbc": run_bridge, "arrow-odbc": run_arrow_odbc, "pyodbc": run_pyodbc}
+           "adbcbridge-odbc": run_bridge, "arrow-odbc": run_arrow_odbc, "pyodbc": run_pyodbc, "turbodbc": run_turbodbc}
 one = clients[client]()
 times = []
 for i in range(iters):
