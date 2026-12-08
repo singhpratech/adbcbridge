@@ -468,6 +468,14 @@ struct OdbcReaderOptions {
   // each half of a surrogate pair to '?' separately on the way to SQL_C_CHAR, so
   // "héllo 🚀" reads back as "héllo ??", while SQL_C_WCHAR hands the pair through.
   bool wide_text;
+  // Driver quirk: read DECIMAL / NUMERIC columns as SQL_C_NUMERIC (SQL_NUMERIC_STRUCT)
+  // instead of SQL_C_CHAR text.  For a driver that fills the struct exactly, with the
+  // column's own precision and scale, and whose text conversion is the slow part of a
+  // read: DuckDB ODBC 2.0.1.0 hands 24 million DECIMAL(15,2) values over in 1.5 s as
+  // structs and 10.3 s as text.  Off everywhere else: ODBC leaves the scale of a bound
+  // SQL_C_NUMERIC to the application row descriptor and drivers differ in what they do
+  // without one.
+  bool decimal_numeric_struct;
   // Driver quirk, Windows: send statement text through the narrow SQLExecDirect /
   // SQLPrepare entry points as UTF-8 bytes instead of the W ones.  For an ANSI-only
   // driver whose narrow path is UTF-8 (Apache Ignite): the Windows driver manager maps

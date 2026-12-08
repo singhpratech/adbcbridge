@@ -523,6 +523,43 @@ static void OdbcServerExecQuiet(SQLHDBC hdbc, const char* sql) {
   SQLFreeHandle(SQL_HANDLE_STMT, hstmt);
 }
 
+// True when the driver fills SQL_NUMERIC_STRUCT exactly for a bound DECIMAL column: the
+// column's own scale, and a magnitude that keeps trailing fractional zeros.  DuckDB ODBC
+// before 2.0.0.1 drops them (-1.00 of a DECIMAL(15,2) comes back as magnitude 1 with
+// scale 2, which is -0.01), so the struct is trusted only once this has passed on the
+// connection in hand.  The buffers hold 2048 rows because that driver writes a whole
+// vector into a bound buffer whatever the row array size.
+static bool OdbcNumericStructIsExact(SQLHDBC hdbc) {
+  enum { kRows = 2048 };
+  bool ok = false;
+  SQLHSTMT hstmt = NULL;
+  SQL_NUMERIC_STRUCT* a = (SQL_NUMERIC_STRUCT*)calloc(kRows, sizeof(*a));
+  SQL_NUMERIC_STRUCT* b = (SQL_NUMERIC_STRUCT*)calloc(kRows, sizeof(*b));
+  SQLLEN* ia = (SQLLEN*)calloc(kRows, sizeof(*ia));
+  SQLLEN* ib = (SQLLEN*)calloc(kRows, sizeof(*ib));
+  if (a && b && ia && ib && SQL_SUCCEEDED(SQLAllocHandle(SQL_HANDLE_STMT, hdbc, &hstmt))) {
+    if (SQL_SUCCEEDED(OdbcExecDirectUtf8(
+            hstmt, "SELECT CAST(-1 AS DECIMAL(15,2)), CAST(1234567.5 AS DECIMAL(18,3))")) &&
+        SQL_SUCCEEDED(SQLBindCol(hstmt, 1, SQL_C_NUMERIC, a, sizeof(*a), ia)) &&
+        SQL_SUCCEEDED(SQLBindCol(hstmt, 2, SQL_C_NUMERIC, b, sizeof(*b), ib)) &&
+        SQL_SUCCEEDED(SQLFetch(hstmt)) && ia[0] != SQL_NULL_DATA && ib[0] != SQL_NULL_DATA) {
+      uint64_t alo, ahi, blo, bhi;
+      memcpy(&alo, a[0].val, 8);
+      memcpy(&ahi, a[0].val + 8, 8);
+      memcpy(&blo, b[0].val, 8);
+      memcpy(&bhi, b[0].val + 8, 8);
+      ok = a[0].sign == 0 && a[0].scale == 2 && alo == 100 && ahi == 0 &&
+           b[0].sign == 1 && b[0].scale == 3 && blo == 1234567500ULL && bhi == 0;
+    }
+    SQLFreeHandle(SQL_HANDLE_STMT, hstmt);
+  }
+  free(a);
+  free(b);
+  free(ia);
+  free(ib);
+  return ok;
+}
+
 // Lowercased SELECT version() of the server behind the connection, or "" if it cannot
 // be had.
 static void OdbcServerVersionString(SQLHDBC hdbc, char* out, size_t out_size) {
@@ -682,6 +719,13 @@ static void OdbcDetectQuirks(struct OdbcConnection* conn) {
     // with a column-wise parameter array: NULL parameter sets land as zeros and the
     // values of the sets around them are dropped.  Row-at-a-time only.
     conn->reader_opts.no_param_arrays = true;
+    // Its SQL_C_CHAR conversion of a DECIMAL is the slowest part of a read: the four
+    // DECIMAL(15,2) columns of TPC-H lineitem, 6,001,215 rows, take 10.3 s as text and
+    // 1.5 s as SQL_NUMERIC_STRUCT in a plain ODBC program.  The struct is exact from
+    // driver 2.0.0.1 on (column scale, sign flag, little-endian magnitude, through
+    // DECIMAL(38)); earlier releases drop trailing fractional zeros from the magnitude,
+    // so the connection is asked rather than the version string.
+    conn->reader_opts.decimal_numeric_struct = OdbcNumericStructIsExact(conn->hdbc);
     conn->current_schema_query = "SELECT current_schema()";
   }
   if (strstr((const char*)name, "sqlite3odbc")) {
