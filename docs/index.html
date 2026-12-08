@@ -9241,6 +9241,12 @@ MySQL-wire warehouse matches <code>myodbc</code> and then a server probe narrows
 <td>Writes UTF-16 units into 4-byte slots but mangles wide params under <code>NO_SSPS</code>; its narrow path is clean UTF-8</td>
 </tr>
 <tr>
+<td><code>bigquery</code></td>
+<td>Google BigQuery (Simba ODBC driver)</td>
+<td><code>single_row_bind</code>, <code>truncation_is_error</code></td>
+<td>Describes every <code>STRING</code> column as 16,384 characters (its <code>StringColumnLength</code> default) whatever the values are, returns longer values in full through <code>SQLGetData</code>, and reports <code>SQL_GD_BOUND</code> without <code>SQL_GD_BLOCK</code>. That width is over <code>adbc.odbc.max_bind_bytes</code>, so such a column used to stay unbound, with every column after it, and cost one <code>SQLGetData</code> per value. They are now bound at <code>long_bind_bytes</code> in a one-row rowset, where a longer value is re-read whole. Raising <code>adbc.odbc.max_bind_bytes</code> to 131072 binds them in a block at the declared width instead, which is the fast path; a value longer than the declared width is then an error, not a clipped value.</td>
+</tr>
+<tr>
 <td><code>libirisodbcuw</code>, <code>irisodbc35</code> (Windows)</td>
 <td>InterSystems IRIS</td>
 <td><code>wide_text</code>, <code>ddl_string_type_name="VARCHAR(3641144)"</code></td>
@@ -9408,6 +9414,16 @@ the one ANSI-only driver whose own narrow path is genuinely UTF-8.</p>
 <td><code>wchar_as_utf8</code></td>
 <td>bool</td>
 <td>The driver's SQLWCHAR is not UTF-16; use the narrow <code>SQL_C_CHAR</code> (UTF-8) path for strings both ways.</td>
+</tr>
+<tr>
+<td><code>single_row_bind</code></td>
+<td>bool</td>
+<td>A column too wide to bind in a block, on a driver that cannot repair a truncated value inside a block (no <code>getdata_repair</code>, no <code>refetch_repair</code>) but has <code>getdata_bound</code>, is bound at <code>long_bind_bytes</code> and the rowset is held at one row; a value that outgrows the buffer is re-read whole with <code>SQLGetData</code> and every other value costs no <code>SQLGetData</code> call. BigQuery only. The five string columns of TPC-H <code>lineitem</code> (6,001,215 rows): 21.7 s unbound, 16.1 s this way, 14.0 s in a block.</td>
+</tr>
+<tr>
+<td><code>truncation_is_error</code></td>
+<td>bool</td>
+<td>A bound value the driver truncated, where nothing can read the rest, is an <code>INVALID_DATA</code> error naming the column instead of a clipped value. BigQuery only; reachable there only when <code>adbc.odbc.max_bind_bytes</code> is raised so that a <code>STRING</code> column is bound in a block and a value is longer than the 16,384 characters the driver declared.</td>
 </tr>
 <tr>
 <td><code>decimal_numeric_struct</code></td>
@@ -10907,7 +10923,7 @@ Not verified; expected to work on the generic path.</p>
 <tr>
 <td>Google BigQuery</td>
 <td>Simba ODBC for BigQuery</td>
-<td>GCP project</td>
+<td>GCP project. Reads were checked on 2026-12-07 with driver 3.4.4.1008 on Linux: all sixteen columns of 6,001,215 TPC-H <code>lineitem</code> rows (<code>INTEGER</code>, <code>NUMERIC</code>, <code>DATE</code>, <code>STRING</code>) equal the BigQuery Python client's, and so do strings up to 70,000 characters (see <code>bench/BENCHMARKS.md</code>). The write workload has not been run, so it stays in this table.</td>
 </tr>
 <tr>
 <td>Amazon Redshift / Athena</td>

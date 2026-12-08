@@ -148,8 +148,21 @@ manifest's entrypoint is now used.</p>
 <p>With <code>SET preserve_insertion_order=false</code>, which lets DuckDB collect an unordered result
 in parallel, the three in-process routes take 0.13 s (DuckDB ADBC), 0.16 s (DuckDB
 Python) and 0.11 s (adbcBridge delegated).</p>
+<h2>The BigQuery half</h2>
+<p>The same table loaded into BigQuery and read through Google's ODBC driver 3.4.4.1008
+finishes in every client. The ADBC Driver Foundry BigQuery driver 1.15.0 takes 6.3 s and
+the BigQuery Python client 8.3 s; over ODBC, arrow-odbc takes 35.8 s, adbcBridge 36.1 s
+in its block mode and pyodbc 92.2 s. The native driver is again well ahead.</p>
+<p>adbcBridge started at 49.6 s. The driver describes every <code>STRING</code> column as 16,384
+characters whatever the values are, which is over the width adbcBridge binds, and it
+cannot re-read a value inside a block of rows, so those columns were read one value at a
+time. They are now bound one row at a time, and only a value that outgrows the buffer is
+read again; strings of any length come back whole. Setting
+<code>adbc.odbc.max_bind_bytes=131072</code> binds them in blocks, as arrow-odbc does, and a value
+longer than the declared width is then an error instead of a clipped value. In both
+modes all sixteen columns of all 6,001,215 rows equal the BigQuery Python client's.</p>
 <h2>Status</h2>
-<p>Measured on 2026-12-07. Both changes were merged on the same day in the repository's pull request #229. The
+<p>Measured on 2026-12-07. The DuckDB changes were merged on the same day in the repository's pull request #229, and the BigQuery change is pull request #230. The
 figures were taken on a machine that was not idle, so read them to two digits.</p>
 <p>Where this comes from: the adbcBridge compatibility matrix runs one workload through
 every database's ODBC driver on Linux, macOS and Windows and records each failure with
