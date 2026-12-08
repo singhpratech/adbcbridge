@@ -329,6 +329,9 @@ struct OdbcColumn {
   // the repair path -- which is why prefetch, whose fetch thread has already moved the
   // cursor past the rowset being converted, engages only when no column is clipped.
   bool clipped;
+  // Bound under OdbcReaderOptions::single_row_bind: the rowset must stay at one row,
+  // where a value that outgrows the buffer can be re-read with SQLGetData.
+  bool single_row;
   // Bytes that had to be re-read because the value outgrew the bound buffer, counted
   // over the adaptation window only.  See AdaptBindWidth().
   int64_t trunc_bytes;
@@ -491,6 +494,16 @@ static void ApplyBindWidth(struct OdbcColumn* c, const struct OdbcReaderOptions*
   }
   if (c->elem_size > opts->max_bind_bytes) {
     if (!repairable) {
+      if (opts->single_row_bind && opts->getdata_bound && opts->long_bind_bytes > 0 &&
+          !no_declared_length) {
+        // See OdbcReaderOptions::single_row_bind: bound at the width a guess is clamped
+        // to, and ReaderBind() holds the rowset at one row so that SQLGetData can re-read
+        // whatever outgrows it.
+        c->elem_size = opts->long_bind_bytes;
+        c->clipped = true;
+        c->single_row = true;
+        return;
+      }
       c->bound = false;
       return;
     }
@@ -1432,6 +1445,11 @@ static AdbcStatusCode ReaderBind(struct OdbcReader* r, struct AdbcError* error) 
     SQLULEN m = (SQLULEN)r->opts.min_buffer_rows;
     r->rows_per_fetch = ((r->rows_per_fetch + m - 1) / m) * m;
   }
+  // A column bound under single_row_bind is only safe in a one-row rowset: that is the
+  // one place this driver lets SQLGetData re-read a bound column.
+  for (SQLSMALLINT i = 0; i < r->ncols; i++) {
+    if (r->cols[i].bound && r->cols[i].single_row) r->rows_per_fetch = 1;
+  }
   SQLULEN capacity = r->rows_per_fetch;
   if (r->opts.min_buffer_rows > 0 && capacity < (SQLULEN)r->opts.min_buffer_rows) {
     capacity = (SQLULEN)r->opts.min_buffer_rows;
@@ -1654,6 +1672,18 @@ static AdbcStatusCode AppendValue(struct OdbcReader* r, SQLSMALLINT i, SQLULEN r
         RAISE_ADBC(GetDataLong(r, i, row, &is_null, error));
         data = r->scratch.data;
         len = (size_t)r->scratch.size_bytes;
+      } else if (r->opts.truncation_is_error) {
+        // Nothing can read the rest of this value: the driver cannot SQLGetData inside a
+        // block cursor and the cursor does not go back.  Say so instead of handing over
+        // a prefix (or, where the driver answered SQL_NO_TOTAL, nothing at all).
+        InternalAdbcSetError(error,
+                             "[ODBC] column %s: a value is longer than the %zu bytes bound for "
+                             "it, and this driver cannot re-read a value inside a block cursor. "
+                             "Set adbc.odbc.max_bind_bytes below the column's declared width to "
+                             "read the column one row at a time, where any length is returned "
+                             "in full.",
+                             c->name ? c->name : "?", BoundValueCap(c));
+        return ADBC_STATUS_INVALID_DATA;
       } else {
         len = (ind == SQL_NO_TOTAL || ind < 0) ? 0 : BoundValueCap(c);
       }

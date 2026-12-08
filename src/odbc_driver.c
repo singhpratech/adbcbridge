@@ -814,6 +814,19 @@ static void OdbcDetectQuirks(struct OdbcConnection* conn) {
                            engines, sizeof(engines));
     if (engines[0] != '\0' && engines[0] != '0') conn->reader_opts.ansi_ddl_type_names = true;
   }
+  if (strstr((const char*)name, "bigquery")) {
+    // Google's ODBC driver for BigQuery (Simba; SQL_DRIVER_NAME "Simba ODBC Driver for
+    // Google BigQuery", lower-cased above).  It describes every STRING column as 16,384
+    // characters, which is over the bind limit, and it has no SQL_GD_BLOCK, so such a
+    // column used to stay unbound and take every column after it along: one SQLGetData
+    // per value.  It does report SQL_GD_BOUND, so bind those columns in a one-row rowset
+    // instead.  See OdbcReaderOptions::single_row_bind.
+    conn->reader_opts.single_row_bind = true;
+    // Raising adbc.odbc.max_bind_bytes over that width binds them in a block instead;
+    // a value longer than the declared width then has nowhere to be re-read from, and
+    // must not come back clipped.
+    conn->reader_opts.truncation_is_error = true;
+  }
   if (strstr((const char*)name, "libirisodbcuw") || strstr((const char*)name, "irisodbc35")) {
     // InterSystems IRIS: the Unicode driver for unixODBC (SQL_DRIVER_NAME
     // "libirisodbcuw35.so") and the Windows driver (SQL_DRIVER_NAME "IrisODBC3564.DLL",

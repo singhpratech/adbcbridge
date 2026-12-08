@@ -2059,3 +2059,84 @@ for c in adbc-duckdb duckdb-python adbcbridge-delegated adbcbridge-odbc arrow-od
 done
 ```
 
+## BigQuery: TPC-H lineitem through every route
+
+Measured 2026-12-07, the BigQuery half of the comparison in the DuckDB section above:
+`SELECT * FROM tpch.lineitem`, 6,001,215 rows (four `INTEGER`, four `NUMERIC`, three
+`DATE`, five `STRING` columns), loaded from the Parquet file DuckDB's `dbgen` writes into
+a dataset in the US multi-region. Every record batch consumed, seven iterations, mean of
+iterations 3-7. ADBC Driver Foundry BigQuery driver 1.15.0, `adbc-driver-bigquery`
+1.11.0, google-cloud-bigquery 3.47.1 with the Storage Read API, Google's ODBC driver
+(Simba) 3.4.4.1008, adbc-driver-manager 1.13.0, arrow-odbc 10.7.1, pyodbc 5.5.0. The
+client is the reference host on a home connection, not a machine in the dataset's
+region, and it was shared with other work, so read the figures to two digits.
+
+| Client | Time | Relative to the Foundry ADBC driver |
+|---|---|---|
+| ADBC Driver Foundry BigQuery driver 1.15.0 | 6.3 s | 1× |
+| BigQuery Python client (`to_arrow_iterable`, Storage Read API) | 8.3 s | 1.3× |
+| `adbc-driver-bigquery` 1.11.0 | 17.4 s | 2.8× |
+| arrow-odbc over Google's ODBC driver | 35.8 s | 5.7× |
+| adbcBridge over Google's ODBC driver, block mode (`adbc.odbc.max_bind_bytes=131072`) | 36.1 s | 5.7× |
+| adbcBridge over Google's ODBC driver, default (before the change below) | 49.6 s | 7.9× |
+| pyodbc over Google's ODBC driver | 92.2 s | 15× |
+
+The block-mode figure is three iterations. All three ODBC clients finish, in the same
+order as the published comparison found, and the native drivers are well ahead of the
+ODBC route.
+
+### Why the bridge was behind arrow-odbc, and what changed
+
+Google's driver describes every `STRING` column as 16,384 characters (its
+`StringColumnLength` default) whatever the values are. That is 65,537 bytes a value, over
+`adbc.odbc.max_bind_bytes`, and the driver has no `SQL_GD_BLOCK`, so a truncated value
+cannot be re-read inside a block cursor. The bridge therefore left those columns unbound,
+and every column after the first of them with it: a one-row rowset and one `SQLGetData`
+per value. The declared width is not a limit either: the driver returns a 200,000-character
+value in full through `SQLGetData`.
+
+Two things changed:
+
+- **Default.** The driver does report `SQL_GD_BOUND`, so the wide columns are now bound at
+  `long_bind_bytes` in a one-row rowset (`single_row_bind`), and only a value that outgrows
+  the buffer costs a `SQLGetData`. Strings of any length still come back whole. The five
+  string columns alone: 21.7 s to 16.1 s.
+- **Block mode.** `adbc.odbc.max_bind_bytes=131072` binds the columns in a block at the
+  declared width, which is what arrow-odbc does. A value longer than the declared width
+  used to come back clipped there (or empty, where the driver answered `SQL_NO_TOTAL`);
+  it is now an `INVALID_DATA` error naming the column (`truncation_is_error`).
+
+The host was under load from other work for the rest of the evening, so the after
+figures were taken in alternating rounds, two iterations a process, six runs a client:
+
+| Rounds under the same load | Time |
+|---|---|
+| adbcBridge default, before the change | 61.2 s |
+| adbcBridge default, after the change | 50.9 s |
+
+| Rounds under the same load | Time |
+|---|---|
+| adbcBridge default, after the change | 46.0 s |
+| adbcBridge block mode | 41.6 s |
+| arrow-odbc | 41.6 s |
+
+In both modes all sixteen columns of all 6,001,215 rows equal the table the BigQuery
+Python client returns, and strings of 0 to 70,000 characters on both sides of every
+buffer boundary (ASCII, two-byte and four-byte characters, NULLs) equal it in the default
+mode. The plain-C floor for the five string columns is 14.0 s in a block and 15.8 s in a
+one-row rowset with the columns bound, so what is left over ODBC is the driver's.
+
+### Reproduce
+
+```sh
+bq load --source_format=PARQUET tpch.lineitem lineitem.parquet
+export GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json
+export BIGQUERY_ODBC_DRIVER=/path/to/lib/libgooglebigqueryodbc_sb64.so
+export SIMBAGOOGLEBIGQUERYODBCINI=/path/to/simba.googlebigqueryodbc.ini   # DriverManagerEncoding=UTF-16
+export BIGQUERY_ADBC_DRIVER=/path/to/libadbc_driver_bigquery.so           # dbc install bigquery
+for c in adbc-bigquery-foundry bigquery-python adbc-bigquery adbcbridge-odbc arrow-odbc pyodbc; do
+  python bench/bigquery_lineitem.py $c
+done
+BRIDGE_OPTS=adbc.odbc.max_bind_bytes=131072 python bench/bigquery_lineitem.py adbcbridge-odbc
+```
+

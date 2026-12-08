@@ -282,6 +282,25 @@ struct OdbcReaderOptions {
   // Enough on its own when the cursor holds a single row, which is what makes both
   // getdata_repair and refetch_repair work.
   bool getdata_bound;
+  // Driver quirk: a column too wide to bind in a block, on a driver that cannot repair a
+  // truncated value inside a block (no getdata_repair, no refetch_repair) but can
+  // SQLGetData a bound column of a one-row rowset (getdata_bound), is bound anyway at
+  // `long_bind_bytes` and the rowset is held at one row.  A value that outgrows the
+  // buffer is re-read whole with SQLGetData, so nothing is clipped; every other value
+  // costs no SQLGetData call at all.  Google's BigQuery driver describes every STRING
+  // column as 16,384 characters (its StringColumnLength default) whatever the values
+  // are, and returns longer values in full through SQLGetData, so the declared width is
+  // neither a width worth allocating nor a limit that can be trusted.  Unbound, the five
+  // string columns of TPC-H lineitem (6,001,215 rows) read in 21.7 s; bound this way,
+  // in 16 s; the driver's own block-fetch floor is 14 s.
+  bool single_row_bind;
+  // Driver quirk: a bound value the driver truncated, on a driver that offers no way to
+  // read the rest (see single_row_bind), is an error instead of a clipped value.  It can
+  // only happen where a column is bound in a block at its declared width and a value is
+  // longer than the driver declared: BigQuery STRING columns declared 16,384 characters
+  // and bound that way by raising adbc.odbc.max_bind_bytes, which is the fast path there
+  // (36 s against 48 s for TPC-H lineitem).
+  bool truncation_is_error;
   // Driver capability: SQLFetchScroll(SQL_FETCH_ABSOLUTE) re-reads an earlier row of
   // this cursor and a plain SQLFetch then resumes after it.  That makes a truncated
   // bound value recoverable without SQLGetData on a block cursor: the reader re-reads
