@@ -1386,9 +1386,10 @@ typedef AdbcStatusCode (*AdbcLoadDriverFn)(const char* driver_name, const char* 
   ADBC_ODBC_MANIFEST_OS "_" ADBC_ODBC_MANIFEST_ARCH ADBC_ODBC_MANIFEST_ENV
 
 #if !defined(_WIN32)
-/// Read the shared-library path out of an ADBC driver manifest (a TOML file
-/// whose [Driver.shared] table maps platform tuples to paths).
-static char* ManifestLibraryPath(const char* manifest_path) {
+/// The first quoted value in an ADBC driver manifest (a TOML file) whose key is
+/// `key_a` or `key_b`.
+static char* ManifestQuotedValue(const char* manifest_path, const char* key_a,
+                                 const char* key_b) {
   FILE* f = fopen(manifest_path, "rb");
   if (!f) return NULL;
   char line[2048];
@@ -1406,7 +1407,7 @@ static char* ManifestLibraryPath(const char* manifest_path) {
     if (keylen == 0 || keylen >= sizeof(key)) continue;
     memcpy(key, p, keylen);
     key[keylen] = '\0';
-    if (!EqualsNoCase(key, ADBC_ODBC_MANIFEST_PLATFORM) && !EqualsNoCase(key, "shared")) continue;
+    if (!EqualsNoCase(key, key_a) && !(key_b && EqualsNoCase(key, key_b))) continue;
     char* v = eq + 1;
     while (*v == ' ' || *v == '\t') v++;
     char quote = *v;
@@ -1419,6 +1420,43 @@ static char* ManifestLibraryPath(const char* manifest_path) {
   }
   fclose(f);
   return found;
+}
+
+/// The shared-library path of a manifest: its [Driver.shared] table maps platform
+/// tuples to paths.
+static char* ManifestLibraryPath(const char* manifest_path) {
+  return ManifestQuotedValue(manifest_path, ADBC_ODBC_MANIFEST_PLATFORM, "shared");
+}
+
+/// The [Driver] entrypoint of a manifest, for a driver whose init function is not one
+/// of the names the driver manager derives from the file name (DuckDB's is
+/// duckdb_adbc_init).  NULL when the manifest names none.
+static char* ManifestEntrypoint(const char* manifest_path) {
+  return ManifestQuotedValue(manifest_path, "entrypoint", NULL);
+}
+
+/// A candidate is a library path, optionally followed by this separator and the
+/// entrypoint its manifest names.
+#define ADBC_ODBC_CANDIDATE_SEP '\x1f'
+
+/// Add the library a manifest resolves to, with the manifest's entrypoint if it has one.
+static void StrListAddManifest(struct StrList* out, const char* manifest_path) {
+  char* resolved = ManifestLibraryPath(manifest_path);
+  if (!resolved) return;
+  char* entry = ManifestEntrypoint(manifest_path);
+  if (entry) {
+    size_t n = strlen(resolved) + strlen(entry) + 2;
+    char* both = (char*)malloc(n);
+    if (both) {
+      snprintf(both, n, "%s%c%s", resolved, ADBC_ODBC_CANDIDATE_SEP, entry);
+      StrListAdd(out, both);
+      free(both);
+    }
+    free(entry);
+  } else {
+    StrListAdd(out, resolved);
+  }
+  free(resolved);
 }
 
 /// Directories of every already-loaded shared object whose path mentions ADBC,
@@ -1538,13 +1576,7 @@ static void NativeDriverCandidates(const char* name, bool is_path,
   char path[4096];
   if (is_path) {
     size_t len = strlen(name);
-    if (len > 5 && strcmp(name + len - 5, ".toml") == 0) {
-      char* resolved = ManifestLibraryPath(name);
-      if (resolved) {
-        StrListAdd(out, resolved);
-        free(resolved);
-      }
-    }
+    if (len > 5 && strcmp(name + len - 5, ".toml") == 0) StrListAddManifest(out, name);
     StrListAdd(out, name);
     return;
   }
@@ -1555,11 +1587,7 @@ static void NativeDriverCandidates(const char* name, bool is_path,
   for (size_t i = 0; i < manifest_dirs.count; i++) {
     snprintf(path, sizeof(path), "%s/%s.toml", manifest_dirs.items[i], name);
     if (!FileExists(path)) continue;
-    char* resolved = ManifestLibraryPath(path);
-    if (resolved) {
-      StrListAdd(out, resolved);
-      free(resolved);
-    }
+    StrListAddManifest(out, path);
   }
   StrListFree(&manifest_dirs);
 
@@ -1620,15 +1648,31 @@ static bool LoadNativeDriver(AdbcLoadDriverFn load, const char* name, bool is_pa
   static const int kVersions[] = {ADBC_VERSION_1_1_0, ADBC_VERSION_1_0_0};
   for (size_t v = 0; !loaded && v < sizeof(kVersions) / sizeof(kVersions[0]); v++) {
     for (size_t i = 0; i < candidates.count; i++) {
-      struct AdbcError error = ADBC_ERROR_INIT;
-      memset(driver, 0, sizeof(*driver));
-      if (load(candidates.items[i], NULL, kVersions[v], driver, &error) == ADBC_STATUS_OK) {
-        *version = kVersions[v];
-        loaded = true;
-        break;
+      // The entrypoint the candidate's manifest named, if any.  Without one the driver
+      // manager derives the name from the file; DuckDB's library answers to neither of
+      // the derived names, so a DuckDB library with no manifest is asked for its own.
+      char* sep = strchr(candidates.items[i], ADBC_ODBC_CANDIDATE_SEP);
+      const char* entry = NULL;
+      if (sep) {
+        *sep = '\0';
+        entry = sep + 1;
       }
-      if (error.message) snprintf(last, sizeof(last), "%s", error.message);
-      if (error.release) error.release(&error);
+      const char* fallback =
+          !entry && ContainsNoCase(candidates.items[i], "duckdb") ? "duckdb_adbc_init" : NULL;
+      for (int attempt = 0; !loaded && attempt < (fallback ? 2 : 1); attempt++) {
+        struct AdbcError error = ADBC_ERROR_INIT;
+        memset(driver, 0, sizeof(*driver));
+        if (load(candidates.items[i], attempt == 0 ? entry : fallback, kVersions[v], driver,
+                 &error) == ADBC_STATUS_OK) {
+          *version = kVersions[v];
+          loaded = true;
+        } else if (error.message) {
+          snprintf(last, sizeof(last), "%s", error.message);
+        }
+        if (error.release) error.release(&error);
+      }
+      if (sep) *sep = ADBC_ODBC_CANDIDATE_SEP;
+      if (loaded) break;
     }
   }
   StrListFree(&candidates);

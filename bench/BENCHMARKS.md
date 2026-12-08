@@ -2007,3 +2007,55 @@ caller who needs native ingest speed against PostgreSQL should let the driver
   multi-row `INSERT` text and its behaviour (NULLs in every row-group position, a batch
   that is not a multiple of K, a single-row batch, a failure that must leave no rows,
   and the parameter-ceiling search).
+
+## DuckDB: TPC-H lineitem through every route
+
+Measured 2026-12-07 on the reference host, after a published comparison of ADBC with
+ODBC clients on this query reported that the three ODBC wrappers it tried did not finish
+on DuckDB. Same query and method: `SELECT * FROM lineitem` on TPC-H SF1 (6,001,215 rows,
+16 columns: four `BIGINT`, four `DECIMAL(15,2)`, three `DATE`, five `VARCHAR`), every
+record batch consumed, seven iterations, mean of iterations 3-7. DuckDB 2.0.1 (Python
+package and its ADBC driver), DuckDB ODBC 2.0.1.0, adbc-driver-manager 1.13.0, PyArrow
+26.0.1, arrow-odbc 10.7.1, pyodbc 5.5.0; turbodbc has no wheel for this Python and was
+not run. The machine was not idle, so read the figures to two digits.
+
+| Client | Time | Relative to DuckDB's ADBC driver |
+|---|---|---|
+| DuckDB ADBC driver | 0.64 s | 1× |
+| DuckDB Python (`to_arrow_reader`) | 0.19 s | 0.3× |
+| adbcBridge, delegated (`adbc.odbc.delegate`, the same DuckDB library) | 0.70 s | 1.1× |
+| adbcBridge over DuckDB ODBC (`adbc.odbc.delegate=never`) | 8.7 s | 14× |
+| arrow-odbc over DuckDB ODBC | did not finish: panic on `SQLSetStmtAttr`, exit status 134 | — |
+| pyodbc over DuckDB ODBC | did not finish: segmentation fault, exit status 139 | — |
+
+With `SET preserve_insertion_order=false`, which lets DuckDB collect the unordered result
+in parallel: DuckDB ADBC 0.13 s, DuckDB Python 0.16 s, adbcBridge delegated 0.11 s.
+
+Two things changed in adbcBridge on the way to this table:
+
+- **Delegation to DuckDB did not engage.** The loader ignored the `entrypoint` a driver
+  manifest names, and DuckDB's library answers only to `duckdb_adbc_init`, so a DuckDB
+  connection always stayed on ODBC (with the reason in `adbc.odbc.delegate.last_error`).
+  The manifest's entrypoint is now used.
+- **`DECIMAL` columns were read as text.** DuckDB's ODBC driver spends most of this query
+  converting the four `DECIMAL(15,2)` columns to text: 11.3 s for those columns alone,
+  against 1.4 s when it fills `SQL_NUMERIC_STRUCT`. The bridge now reads them as structs
+  (`decimal_numeric_struct`), which took the whole query over ODBC from 19.9 s to about
+  9 s. Every value of the four columns equals DuckDB's own Arrow output. The struct is
+  wrong in DuckDB ODBC before 2.0.0.1 (trailing fractional zeros are dropped, so `-1.00`
+  reads as -0.01); the bridge checks two known values at connect and stays on text there.
+
+What remains over ODBC is the driver's own cost per value: a plain C program that binds
+the same columns and does nothing with them takes the same time as the bridge, column type
+by column type (integers 1.3 s, dates 0.6 s, strings 4.0 s).
+
+### Reproduce
+
+```sh
+python -c "import duckdb; c = duckdb.connect('tpch1.duckdb'); c.execute('INSTALL tpch'); c.execute('LOAD tpch'); c.execute('CALL dbgen(sf=1)')"
+export DUCKDB_FILE=tpch1.duckdb DUCKDB_ODBC_DRIVER=/path/to/libduckdb_odbc.so
+for c in adbc-duckdb duckdb-python adbcbridge-delegated adbcbridge-odbc arrow-odbc pyodbc; do
+  python bench/duckdb_lineitem.py $c
+done
+```
+

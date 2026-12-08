@@ -758,3 +758,46 @@ def test_probe_skipped_when_delegation_is_forced():
     )
     with connection as conn:
         assert conn.adbc_connection.get_option("adbc.odbc.delegated_to") != "odbc"
+
+
+def manifest_for(library, entrypoint=None):
+    """An ADBC driver manifest pointing at `library`, optionally naming an entrypoint."""
+    path = os.path.join(tempfile.mkdtemp(), "fake_postgres.toml")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("manifest_version = 1\nname = 'Fake'\n\n")
+        if entrypoint:
+            f.write("[Driver]\nentrypoint = '%s'\n\n" % entrypoint)
+        f.write("[Driver.shared]\nshared = '%s'\n" % library)
+    return path
+
+
+def test_manifest_entrypoint_is_used():
+    """A manifest that names its entrypoint is loaded through that function.
+
+    DuckDB's ADBC library exports duckdb_adbc_init and neither of the names the driver
+    manager derives from a file name, so a manifest that says so has to be believed:
+    without it the DuckDB driver a manifest installs could never take a connection.
+    """
+    if sys.platform == "win32":
+        skip("delegation is not implemented on Windows")
+    library = fake_native("postgres")
+    named = fake_delegate(
+        "postgresql://u@h:5432/d",
+        query="entrypoint",
+        **{"adbc.odbc.delegate.driver": manifest_for(library, "FakeNativeNamedInit")},
+    )
+    assert named == ["FakeNativeNamedInit"], named
+
+
+def test_manifest_without_entrypoint_uses_the_derived_name():
+    """No entrypoint in the manifest: the driver manager's own name lookup still applies."""
+    if sys.platform == "win32":
+        skip("delegation is not implemented on Windows")
+    library = fake_native("postgres")
+    derived = fake_delegate(
+        "postgresql://u@h:5432/d",
+        query="entrypoint",
+        **{"adbc.odbc.delegate.driver": manifest_for(library)},
+    )
+    assert derived == ["AdbcDriverInit"], derived
+

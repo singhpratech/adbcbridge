@@ -310,6 +310,7 @@ enum OdbcFetchKind {
   FETCH_TIMESTAMP_TZ,  // SQL_C_CHAR ISO-8601 with offset -> timestamp[s|ms|us, UTC]
   FETCH_TIMESTAMP_TEXT,// SQL_C_CHAR "YYYY-MM-DD hh:mm:ss[.frac]" -> timestamp[us]
   FETCH_DECIMAL,  // SQL_C_CHAR -> decimal128
+  FETCH_DECIMAL_NUM,  // SQL_NUMERIC_STRUCT -> decimal128 (decimal_numeric_struct)
   FETCH_BOOL_STR, // SQL_C_CHAR ('t'/'1'/'true') -> bool (PostgreSQL, DuckDB report bool as char)
 };
 
@@ -626,6 +627,11 @@ static void ClassifyColumn(SQLHSTMT hstmt, SQLUSMALLINT icol, struct OdbcColumn*
       c->c_type = SQL_C_CHAR;
       c->elem_size = (SQLLEN)c->column_size + 4;  // sign, point, terminator
       if (c->elem_size < 48) c->elem_size = 48;
+      if (c->kind == FETCH_DECIMAL && opts->decimal_numeric_struct) {
+        c->kind = FETCH_DECIMAL_NUM;
+        c->c_type = SQL_C_NUMERIC;
+        c->elem_size = sizeof(SQL_NUMERIC_STRUCT);
+      }
       break;
     case SQL_TYPE_DATE:
     case SQL_DATE:
@@ -895,6 +901,7 @@ static AdbcStatusCode BuildSchema(const struct OdbcColumn* cols, SQLSMALLINT n,
                  error);
         goto named;
       case FETCH_DECIMAL:
+      case FETCH_DECIMAL_NUM:
         CHECK_NA(INTERNAL,
                  ArrowSchemaSetTypeDecimal(f, NANOARROW_TYPE_DECIMAL128, c->precision,
                                            c->scale),
@@ -1207,6 +1214,21 @@ static ArrowErrorCode AppendDecimalString(struct ArrowArray* arr, const char* s,
   NANOARROW_RETURN_NOT_OK(ArrowDecimalSetDigits(&dec, sv));
   if (neg) ArrowDecimalNegate(&dec);
   return ArrowArrayAppendDecimal(arr, &dec);
+}
+
+// SQL_NUMERIC_STRUCT -> the two little-endian 64-bit words of a decimal128.  The struct
+// carries a sign flag (1 = positive, 0 = negative) and a 128-bit little-endian magnitude;
+// Arrow wants two's complement.
+static inline void NumericStructToDecimal128(const SQL_NUMERIC_STRUCT* v, uint64_t out[2]) {
+  uint64_t lo, hi;
+  memcpy(&lo, v->val, 8);
+  memcpy(&hi, v->val + 8, 8);
+  if (v->sign == 0) {
+    lo = ~lo + 1;
+    hi = ~hi + (lo == 0 ? 1 : 0);
+  }
+  out[0] = lo;
+  out[1] = hi;
 }
 
 // ---------------------------------------------------------------------------
@@ -1746,6 +1768,23 @@ static AdbcStatusCode AppendValue(struct OdbcReader* r, SQLSMALLINT i, SQLULEN r
       CHECK_NA(INTERNAL, ArrowArrayAppendInt(arr, v ? 1 : 0), error);
       break;
     }
+    case FETCH_DECIMAL_NUM: {
+      const SQL_NUMERIC_STRUCT* v = (const SQL_NUMERIC_STRUCT*)data;
+      if ((int32_t)v->scale != c->scale) {
+        InternalAdbcSetError(error,
+                             "Driver returned a numeric of scale %d for column %s, described "
+                             "with scale %d",
+                             (int)v->scale, c->name, (int)c->scale);
+        return ADBC_STATUS_INVALID_DATA;
+      }
+      uint64_t words[2];
+      NumericStructToDecimal128(v, words);
+      struct ArrowDecimal dec;
+      ArrowDecimalInit(&dec, 128, c->precision, c->scale);
+      ArrowDecimalSetBytes(&dec, (const uint8_t*)words);
+      CHECK_NA(INTERNAL, ArrowArrayAppendDecimal(arr, &dec), error);
+      break;
+    }
     case FETCH_DECIMAL: {
       ArrowErrorCode ec = AppendDecimalString(arr, (const char*)data, len, c->precision, c->scale);
       if (ec != NANOARROW_OK) {
@@ -1812,7 +1851,8 @@ static int FixedArrowWidth(const struct OdbcColumn* c) {
     case FETCH_TIMESTAMP_TZ:
     case FETCH_TIMESTAMP_TEXT:
     case FETCH_TIME64: return 8;
-    case FETCH_DECIMAL: return 16;
+    case FETCH_DECIMAL:
+    case FETCH_DECIMAL_NUM: return 16;
     default: return 0;
   }
 }
@@ -1877,6 +1917,15 @@ static AdbcStatusCode BulkAppendColumn(struct OdbcReader* r, SQLSMALLINT i, SQLU
     case FETCH_CHAR: case FETCH_BINARY: case FETCH_WCHAR:
     case FETCH_DATE: case FETCH_TIME: case FETCH_TIMESTAMP:
       break;
+    case FETCH_DECIMAL_NUM:
+      // A value whose scale is not the column's goes to the per-value path, which
+      // reports it.
+      for (int64_t row = 0; row < n; row++) {
+        if (ind[row] == SQL_NULL_DATA) continue;
+        const SQL_NUMERIC_STRUCT* v = (const SQL_NUMERIC_STRUCT*)(base + (size_t)row * stride);
+        if ((int32_t)v->scale != c->scale) return ADBC_STATUS_NOT_IMPLEMENTED;
+      }
+      break;
     default:
       // FETCH_DECIMAL / FETCH_TIME_MS / FETCH_TIME64 / FETCH_TIMESTAMP_TZ parse text
       // per value; the parse dominates, so there is nothing for a bulk path to save.
@@ -1897,6 +1946,19 @@ static AdbcStatusCode BulkAppendColumn(struct OdbcReader* r, SQLSMALLINT i, SQLU
     CHECK_NA(INTERNAL, ArrowBufferReserve(dat, n * width), error);
     memcpy(dat->data + dat->size_bytes, base, (size_t)n * (size_t)width);
     dat->size_bytes += n * width;
+  } else if (c->kind == FETCH_DECIMAL_NUM) {
+    struct ArrowBuffer* dat = ArrowArrayBuffer(arr, 1);
+    CHECK_NA(INTERNAL, ArrowBufferReserve(dat, n * 16), error);
+    uint8_t* o = dat->data + dat->size_bytes;
+    for (int64_t row = 0; row < n; row++) {
+      uint64_t words[2] = {0, 0};
+      if (ind[row] != SQL_NULL_DATA) {
+        NumericStructToDecimal128(
+            (const SQL_NUMERIC_STRUCT*)(base + (size_t)row * stride), words);
+      }
+      memcpy(o + (size_t)row * 16, words, 16);
+    }
+    dat->size_bytes += n * 16;
   } else if (c->kind == FETCH_DATE || c->kind == FETCH_TIME) {
     struct ArrowBuffer* dat = ArrowArrayBuffer(arr, 1);
     CHECK_NA(INTERNAL, ArrowBufferReserve(dat, n * 4), error);

@@ -30,8 +30,16 @@ fetches measure the same as calling the native driver directly (the same
 | `uri=grpc://…`, `grpc+tls://…` | `flightsql` |
 | `uri=Driver=…psqlodbcw.so;Server=…` | `postgresql` (URI rebuilt from the ODBC keywords) |
 | `uri=Driver=…sqlite3odbc.so;Database=…` | `sqlite` (the `Database=` path) |
+| `uri=Driver=…libduckdb_odbc.so;Database=…` | `duckdb` (the `Database=` path) |
 | `dsn=…` | whatever the DSN's `Driver=` in `odbc.ini` maps to |
 | anything else (Db2, Oracle, SQL Server, Teradata, …) | nobody — plain ODBC |
+
+The native driver is found the way the ADBC driver manager finds one: a driver
+manifest (`duckdb.toml` in `~/.config/adbc/drivers` or `/etc/adbc/drivers`, as `dbc`
+installs it), a Python wheel next to the driver manager, or a path you name. A manifest's
+`[Driver] entrypoint` is honoured, which DuckDB needs: its library exports
+`duckdb_adbc_init` and neither of the names the driver manager derives from a file name.
+A DuckDB library named by path with no manifest is asked for that entrypoint as well.
 
 ## The delegated connection is the connection you configured
 

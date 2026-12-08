@@ -354,6 +354,9 @@ static AdbcStatusCode FakeStatementPrepare(struct AdbcStatement* statement,
   return ADBC_STATUS_OK;
 }
 
+// The init function the loader called last, answered by the query "entrypoint".
+static const char* g_fake_entrypoint = "AdbcDriverInit";
+
 static AdbcStatusCode FakeStatementExecuteQuery(struct AdbcStatement* statement,
                                                 struct ArrowArrayStream* out,
                                                 int64_t* rows_affected,
@@ -378,6 +381,10 @@ static AdbcStatusCode FakeStatementExecuteQuery(struct AdbcStatement* statement,
     if (!version) version = FakeOptionsGet(&stmt->db->options, "fake.version");
     if (!version) version = "fake 1.0";
     return FakeStringBatch(&version, 1, out);
+  }
+  if (strcmp(query, "entrypoint") == 0) {
+    const char* entrypoint = g_fake_entrypoint;
+    return FakeStringBatch(&entrypoint, 1, out);
   }
   if (strcmp(query, "options") == 0) {
     size_t count = stmt->db->options.count;
@@ -442,4 +449,13 @@ AdbcStatusCode AdbcDriverInit(int version, void* raw_driver, struct AdbcError* e
     driver->ConnectionSetOptionBytes = FakeConnectionSetOptionBytes;
   }
   return ADBC_STATUS_OK;
+}
+
+// A second init function under a name the driver manager cannot derive from the file
+// name, for a manifest that names its entrypoint (DuckDB's is duckdb_adbc_init).
+FAKE_EXPORT
+AdbcStatusCode FakeNativeNamedInit(int version, void* raw_driver, struct AdbcError* error) {
+  AdbcStatusCode status = AdbcDriverInit(version, raw_driver, error);
+  if (status == ADBC_STATUS_OK) g_fake_entrypoint = "FakeNativeNamedInit";
+  return status;
 }
