@@ -89,9 +89,11 @@ batch consumed, seven iterations and the mean of the last five:</p>
 </tbody>
 </table></div>
 <p>arrow-odbc ends with a panic on <code>SQLSetStmtAttr</code> (exit status 134) and pyodbc with a
-segmentation fault (exit status 139), as reported. turbodbc has no wheel for this Python
-and was not run. The native driver is 14 times faster than the ODBC route, which is the
-comparison's point and is what this table shows too.</p>
+segmentation fault (exit status 139), as reported. turbodbc was added the next day: its
+fetch does not end on this driver at any row count, which has its own note at
+<a href="https://adbcbridge.org/notes/duckdb-odbc-rows-fetched-after-no-data/">https://adbcbridge.org/notes/duckdb-odbc-rows-fetched-after-no-data/</a>. The native driver
+is 14 times faster than the ODBC route, which is the comparison's point and is what this
+table shows too.</p>
 <h2>Where the ODBC time goes</h2>
 <p>The table has sixteen columns: four <code>BIGINT</code>, four <code>DECIMAL(15,2)</code>, three <code>DATE</code> and five
 <code>VARCHAR</code>. A plain C program that binds them and does nothing with the values takes as
@@ -161,8 +163,12 @@ read again; strings of any length come back whole. Setting
 <code>adbc.odbc.max_bind_bytes=131072</code> binds them in blocks, as arrow-odbc does, and a value
 longer than the declared width is then an error instead of a clipped value. In both
 modes all sixteen columns of all 6,001,215 rows equal the BigQuery Python client's.</p>
+<p>A rerun on 2026-12-08 on a quieter machine, with turbodbc 5.4.0 added, has the ADBC
+Driver Foundry BigQuery driver at 6.1 s, turbodbc at 35.2 s, arrow-odbc at 35.7 s, and
+adbcBridge at 35.9 s in its block mode and 39.9 s by default. In alternating rounds that
+morning the default mode took 48.7 s before the change and 38.9 s after it.</p>
 <h2>Status</h2>
-<p>Measured on 2026-12-07. The DuckDB changes were merged on the same day in the repository's pull request #229, and the BigQuery change is pull request #230. The
+<p>Measured on 2026-12-07, with the rerun named above on 2026-12-08. The DuckDB changes were merged on the same day in the repository's pull request #229, and the BigQuery change is pull request #230. The
 figures were taken on a machine that was not idle, so read them to two digits.</p>
 <p>Where this comes from: the adbcBridge compatibility matrix runs one workload through
 every database's ODBC driver on Linux, macOS and Windows and records each failure with

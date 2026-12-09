@@ -12028,6 +12028,11 @@ time allows, and a reproduction contributed by anyone is welcome.</p>
 <td><code>bench/LANGUAGE_BENCHMARKS-windows.md</code></td>
 </tr>
 <tr>
+<td>DuckDB ODBC 2.0.1.0 (Linux)</td>
+<td>At the end of a result <code>SQLFetch</code> and <code>SQLFetchScroll</code> return <code>SQL_NO_DATA</code> and leave the <code>SQL_ATTR_ROWS_FETCHED_PTR</code> buffer at the last rowset's count, where ODBC sets it to 0 (ten rows in rowsets of four: 4, 4, 2, then <code>SQL_NO_DATA</code> with the buffer still 2); the fetch function on the driver's main branch returns before the buffer is written in the same way. A client that takes the end of a result from that count fetches without end: turbodbc 5.4.0 does, at any row count (434,691 <code>SQLFetchScroll</code> calls in 25 s on a 1,000-row query, all but two <code>SQL_NO_DATA</code>). adbcBridge ends a result on the return code. Found 2026-12-08.</td>
+<td><code>bench/BENCHMARKS.md</code> ("turbodbc: the fetch does not end")</td>
+</tr>
+<tr>
 <td>DuckDB ODBC 1.5.5 (Linux)</td>
 <td>(<code>SQLGetInfo(SQL_DBMS_VER)</code> segfault and the parameter-array defect: both sent upstream as fixes and both merged on 2026-09-17, see duckdb/duckdb-odbc#523 and #524 above.) A fetch writes the full 2048-row vector into bound buffers whatever the rowset size. adbcBridge binds row by row and fetches 2048-row rowsets there.</td>
 <td><code>COMPATIBILITY.md</code>, <code>tests/compat/README.md</code></td>

@@ -107,4 +107,5 @@
   <url><loc>https://adbcbridge.org/notes/intersystems-iris-odbc-findings/</loc><lastmod>2026-12-05</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://adbcbridge.org/notes/mimer-odbc-four-byte-sqlwchar/</loc><lastmod>2026-12-05</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://adbcbridge.org/notes/duckdb-odbc-lineitem-into-arrow/</loc><lastmod>2026-12-07</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://adbcbridge.org/notes/duckdb-odbc-rows-fetched-after-no-data/</loc><lastmod>2026-12-08</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
 </urlset>
