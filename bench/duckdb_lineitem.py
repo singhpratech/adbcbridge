@@ -11,7 +11,8 @@ bench/BENCHMARKS.md ("DuckDB: TPC-H lineitem through every route").
         python bench/duckdb_lineitem.py <client> [iterations]
 
 clients: adbc-duckdb, duckdb-python, adbcbridge-odbc, adbcbridge-delegated, arrow-odbc,
-pyodbc, and the -unordered variants (SET preserve_insertion_order=false).
+pyodbc, turbodbc, turbodbc-stop (leaves the fetch loop at the last row), and the
+-unordered variants (SET preserve_insertion_order=false).
 """
 import os, sys, time, statistics
 
@@ -80,6 +81,21 @@ def run_pyodbc():
         return n
     return one
 
+def run_turbodbc(stop_at_rows=False):
+    # stop_at_rows: leave the loop once every row has arrived.  DuckDB ODBC 2.0.1.0 returns
+    # SQL_NO_DATA at the end of a result and leaves the rows-fetched buffer at the last
+    # rowset's count; turbodbc 5.4.0 takes the end from that count, so its loop does not end.
+    import turbodbc
+    con = turbodbc.connect(connection_string=CONN)
+    cur = con.cursor()
+    def one():
+        cur.execute(Q); n = 0
+        for t in cur.fetcharrowbatches():
+            n += t.num_rows
+            if stop_at_rows and n >= ROWS: break
+        return n
+    return one
+
 clients = {
     "adbc-duckdb": run_adbc_duckdb,
     "adbc-duckdb-unordered": lambda: run_adbc_duckdb(True),
@@ -90,6 +106,8 @@ clients = {
     "adbcbridge-delegated-unordered": lambda: run_bridge("always", True),
     "arrow-odbc": run_arrow_odbc,
     "pyodbc": run_pyodbc,
+    "turbodbc": run_turbodbc,
+    "turbodbc-stop": lambda: run_turbodbc(True),
 }
 one = clients[client]()
 times = []
