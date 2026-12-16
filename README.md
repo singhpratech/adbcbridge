@@ -4,6 +4,7 @@
 [![QuestDB docs](https://img.shields.io/badge/QuestDB_docs-integration_page-0B7285)](https://questdb.com/docs/integrations/other/adbcbridge/)
 [![ClickHouse docs](https://img.shields.io/badge/ClickHouse_docs-client_libraries-0B7285)](https://clickhouse.com/docs/integrations/language-clients/third-party/client-libraries)
 [![ArcadeDB docs](https://img.shields.io/badge/ArcadeDB_docs-compatible_tools-0B7285)](https://docs.arcadedb.com/arcadedb/tools/tools#adbcbridge)
+[![OpenSearch](https://img.shields.io/badge/OpenSearch-community_projects-0B7285)](https://opensearch.org/projects/adbcbridge/)
 [![CI](https://github.com/singhpratech/adbcbridge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/singhpratech/adbcbridge/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/adbcbridge)](https://pypi.org/project/adbcbridge/)
 [![crates.io](https://img.shields.io/crates/v/adbcbridge)](https://crates.io/crates/adbcbridge)
@@ -41,6 +42,19 @@ fixes from here ([#586](https://github.com/ClickHouse/clickhouse-odbc/pull/586),
 Apache Arrow ADBC PostgreSQL driver first: on ArcadeDB's current release adbcBridge reaches the server through
 its hand-off to that driver, and from the next release the route through psqlodbc works as well; the entry
 gives the release numbers.
+
+**On opensearch.org:** adbcBridge is listed among OpenSearch's
+[community projects](https://opensearch.org/community-projects/) since 2026-12-16, with
+[a page of its own](https://opensearch.org/projects/adbcbridge/), from a pull request sent from here and
+approved by OpenSearch ([opensearch-project/project-website#4276](https://github.com/opensearch-project/project-website/pull/4276)).
+It is the route through the OpenSearch SQL ODBC driver and the SQL plugin, read-only, tested on Linux and
+Windows. That driver carries four fixes from here: three in its 1.7.0.0 release
+([#104](https://github.com/opensearch-project/sql-odbc/pull/104),
+[#105](https://github.com/opensearch-project/sql-odbc/pull/105),
+[#115](https://github.com/opensearch-project/sql-odbc/pull/115)) and one merged for the next
+([#138](https://github.com/opensearch-project/sql-odbc/pull/138)). OpenSearch's
+[ODBC documentation page](https://docs.opensearch.org/latest/sql-and-ppl/sql/odbc/) has its Linux section from
+here as well ([opensearch-project/documentation-website#13491](https://github.com/opensearch-project/documentation-website/pull/13491)).
 
 **Integrated in [omniload](https://github.com/panodata/omniload):** the dlt-based loader ships an
 `adbcbridge` SQL backend since [v0.17.0](https://github.com/panodata/omniload/releases/tag/v0.17.0),
