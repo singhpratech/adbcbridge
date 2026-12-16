@@ -1,8 +1,8 @@
 {
- "as_of": "2026-12-09T21:13:32Z",
+ "as_of": "2026-12-16T01:58:01Z",
  "window_days": 7,
  "count": 53,
- "with_project_activity": 42,
+ "with_project_activity": 43,
  "fixed": 19,
  "items": [
   {
@@ -477,11 +477,28 @@
    "closed_at": null,
    "labels": [],
    "reactions": 1,
-   "maintainer_events": [],
+   "maintainer_events": [
+    {
+     "type": "comment",
+     "at": "2026-12-15T23:37:21Z",
+     "actor": "krisfreedain",
+     "association": "member",
+     "text": "Hello @singhpratech - we're working on this today/tomorrow - thank you for your patience!",
+     "url": "https://github.com/opensearch-project/project-website/pull/4276#issuecomment-7753512178"
+    },
+    {
+     "type": "comment",
+     "at": "2026-12-16T00:17:05Z",
+     "actor": "krisfreedain",
+     "association": "member",
+     "text": "thank you @catherinetmai for taking care of this",
+     "url": "https://github.com/opensearch-project/project-website/pull/4276#issuecomment-7754348371"
+    }
+   ],
    "reporter_comments": 1,
    "community_comments": 0,
-   "last_activity": null,
-   "pulse": false
+   "last_activity": "2026-12-16T00:17:05Z",
+   "pulse": true
   },
   {
    "project": "ClickHouse documentation",
@@ -684,12 +701,20 @@
      "actor": "ccoltx",
      "reason": null,
      "commit": null
+    },
+    {
+     "type": "pull_request",
+     "at": "2026-12-15T12:26:03Z",
+     "actor": "ccoltx",
+     "title": "Release v1.7.0",
+     "url": "https://github.com/ClickHouse/clickhouse-odbc/pull/823",
+     "state": "merged"
     }
    ],
    "reporter_comments": 1,
    "community_comments": 0,
-   "last_activity": "2026-11-19T20:32:57Z",
-   "pulse": false
+   "last_activity": "2026-12-15T12:26:03Z",
+   "pulse": true
   },
   {
    "project": "omniload",
@@ -1120,7 +1145,7 @@
    "reporter_comments": 0,
    "community_comments": 0,
    "last_activity": "2026-12-07T23:07:14Z",
-   "pulse": true
+   "pulse": false
   },
   {
    "project": "Firebird ODBC (OdbcFb)",
