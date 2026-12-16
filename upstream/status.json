@@ -1,5 +1,5 @@
 {
- "as_of": "2026-12-16T02:25:40Z",
+ "as_of": "2026-12-16T17:20:54Z",
  "window_days": 7,
  "count": 53,
  "with_project_activity": 43,
@@ -495,8 +495,8 @@
      "url": "https://github.com/opensearch-project/project-website/pull/4276#issuecomment-7754348371"
     }
    ],
-   "reporter_comments": 2,
-   "community_comments": 0,
+   "reporter_comments": 3,
+   "community_comments": 1,
    "last_activity": "2026-12-16T00:17:05Z",
    "pulse": true
   },
@@ -574,7 +574,7 @@
    "reporter_comments": 1,
    "community_comments": 0,
    "last_activity": "2026-12-08T15:29:28Z",
-   "pulse": true
+   "pulse": false
   },
   {
    "project": "ArcadeDB documentation",
@@ -678,7 +678,7 @@
    "reporter_comments": 1,
    "community_comments": 0,
    "last_activity": "2026-12-08T15:30:37Z",
-   "pulse": true
+   "pulse": false
   },
   {
    "project": "clickhouse-odbc documentation",
@@ -1480,7 +1480,7 @@
    "reporter_comments": 2,
    "community_comments": 0,
    "last_activity": "2026-12-08T11:12:04Z",
-   "pulse": true
+   "pulse": false
   },
   {
    "project": "OpenLink Virtuoso",
