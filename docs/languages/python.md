@@ -67,11 +67,11 @@ pip install adbcbridge
 ```
 
 That installs the wheel from [PyPI](https://pypi.org/project/adbcbridge/). The same
-wheels are attached to the GitHub Release (`adbcbridge-0.1.4-py3-none-<platform>.whl`),
+wheels are attached to the GitHub Release (`adbcbridge-0.1.5-py3-none-<platform>.whl`),
 so an offline machine can install one directly:
 
 ```sh
-pip install ./adbcbridge-0.1.4-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
+pip install ./adbcbridge-0.1.5-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
 ```
 
 Or install from a source checkout:
@@ -117,6 +117,7 @@ Binary wheels are built for these platforms:
 | Linux x86-64 | `py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64` |
 | Linux aarch64 (ARM64) | `py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64` |
 | macOS arm64 (Apple Silicon, macOS 14+) | `py3-none-macosx_14_0_arm64` |
+| macOS x86-64 (Intel, macOS 14+; from 0.1.5) | `py3-none-macosx_14_0_x86_64` |
 | Windows x64 | `py3-none-win_amd64` |
 
 The Linux wheels are built for `manylinux_2_28`; `auditwheel repair` writes the

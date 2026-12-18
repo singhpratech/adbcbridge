@@ -7,9 +7,10 @@ extra wrinkle that is unique to macOS: some vendor drivers ship built against a
 *different* ODBC driver manager (iODBC) than the default one (unixODBC), and the
 two are not interchangeable. That is explained in full below.
 
-> **Note:** The prebuilt macOS release library is **Apple Silicon (arm64) only**.
-> There is no Intel (x86-64) build. On an Intel Mac you must build from source
-> (`cmake`), and against whichever driver manager your vendor drivers use.
+> **Note:** The prebuilt macOS release library and wheel come in two builds, one
+> for **Apple Silicon (arm64)** and one for **Intel (x86-64)**; the Intel build
+> starts with 0.1.5. Both are built against unixODBC. The compatibility results
+> for macOS were measured on Apple Silicon.
 
 ## 1. The ODBC driver manager
 
@@ -103,36 +104,37 @@ odbcinst -q -d      # driver names in odbcinst.ini
 
 ### From the GitHub Release (prebuilt library)
 
-The macOS release asset is `adbcbridge-<tag>-osx-arm64.tar.gz`, containing
-`osx-arm64/libadbc_driver_odbc.dylib`. It is built against unixODBC, for Apple
-Silicon.
+The macOS release assets are `adbcbridge-<tag>-osx-arm64.tar.gz` for Apple
+Silicon and `adbcbridge-<tag>-osx-x64.tar.gz` for Intel, each containing
+`<rid>/libadbc_driver_odbc.dylib`. Both are built against unixODBC.
 
 ```sh
 shasum -a 256 -c SHA256SUMS --ignore-missing   # SHA256SUMS is on the same release page
-tar xzf adbcbridge-v0.1.4-osx-arm64.tar.gz
-# → osx-arm64/libadbc_driver_odbc.dylib
+tar xzf adbcbridge-v0.1.5-osx-arm64.tar.gz
+# → osx-arm64/libadbc_driver_odbc.dylib   (Intel: the osx-x64 tarball and directory)
 ```
 
 ### From the Python wheel (bundles the library)
 
-The macOS wheel is tagged **`macosx_14_0_arm64`** — that is, it targets macOS
-14.0 or later on Apple Silicon (`MACOSX_DEPLOYMENT_TARGET` is `14.0`; the
-release build passes `_PYTHON_HOST_PLATFORM=macosx-14.0-arm64`, which the wheel
-tag normalises to).
+There are two macOS wheels, tagged **`macosx_14_0_arm64`** (Apple Silicon) and
+**`macosx_14_0_x86_64`** (Intel) — that is, both target macOS 14.0 or later
+(`MACOSX_DEPLOYMENT_TARGET` is `14.0`; the release build passes
+`_PYTHON_HOST_PLATFORM=macosx-14.0-<arch>`, which the wheel tag normalises to).
+`pip` picks the one that matches the Python it runs under.
 
 ```sh
 pip install adbcbridge          # from PyPI
 # or a downloaded release wheel:
-pip install adbcbridge-0.1.4-py3-none-macosx_14_0_arm64.whl
+pip install adbcbridge-0.1.5-py3-none-macosx_14_0_arm64.whl
 pip install adbc-driver-manager pyarrow
 ```
 
-> **Note (the universal caveat):** the wheel is **arm64 only**, not a
-> universal2 (fat) wheel. Python interpreters from python.org are often
-> universal2 builds; the release build tags the wheel `macosx_14_0_arm64`
-> explicitly so packaging tools do not demand a nonexistent x86-64 slice. On an
-> Intel Mac, or under an x86-64 (Rosetta) Python, this wheel will not match —
-> build from source instead.
+> **Note (the universal caveat):** each wheel carries **one architecture**; neither
+> is a universal2 (fat) wheel. Python interpreters from python.org are often
+> universal2 builds; the release build names the architecture in the wheel tag
+> explicitly so packaging tools do not demand a slice the library does not have.
+> An x86-64 Python on Apple Silicon (Rosetta) gets the Intel wheel, and then
+> needs an x86-64 unixODBC and x86-64 vendor drivers to go with it.
 
 ### From source (cmake)
 
@@ -216,8 +218,8 @@ with dbapi.connect(driver="odbc",
 
 ## Known limitations
 
-- **Apple Silicon only** for the prebuilt library and wheel; no Intel build is
-  published.
+- **Intel builds start with 0.1.5.** Earlier releases carry the prebuilt library
+  and wheel for Apple Silicon only.
 - **Two driver managers, two bridge builds.** A driver built against iODBC needs
   an iODBC-built bridge; a driver built against unixODBC needs the unixODBC-built
   bridge. You cannot mix a driver and a bridge across the two managers.
