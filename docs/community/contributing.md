@@ -272,7 +272,7 @@ Releases are cut by tag. Pushing a `v*` tag triggers
    `workflow_dispatch` run with no tag is a dry run against a draft that the last
    job deletes.
 2. **`linux` / `macos` / `windows`** — build the driver library on each platform
-   (Linux x86_64 and aarch64 under `manylinux_2_28`, macOS arm64, Windows x64),
+   (Linux x86_64 and aarch64 under `manylinux_2_28`, macOS arm64 and x86_64, Windows x64),
    run `ctest`, build a `py3-none-<platform>` Python wheel with the library
    bundled, repair it (`auditwheel` / `delocate`) with the OS's own `libodbc`
    deliberately **excluded**, and upload the wheel and the bare library

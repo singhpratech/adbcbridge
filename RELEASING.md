@@ -26,7 +26,7 @@ git tag -a go/v0.1.1 -m "adbcBridge Go module 0.1.1" && git push origin go/v0.1.
 ```
 
 The `v*` tag starts `.github/workflows/release.yml`: it checks the tag against the
-manifests, builds the libraries for Linux x86_64 and aarch64, macOS arm64, Windows x64 and
+manifests, builds the libraries for Linux x86_64 and aarch64, macOS arm64 and x86_64, Windows x64 and
 Win32, the wheels, crate, nupkg and jar, and attaches them with `SHA256SUMS`, the signature,
 provenance and SBOM. The `go/v*` tag is what the Go module proxy resolves; nothing builds
 for it.

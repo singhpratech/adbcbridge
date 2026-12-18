@@ -13,7 +13,7 @@ statements, `ArrowReader`, `VectorSchemaRoot`.
 <dependency>
   <groupId>org.adbcbridge</groupId>
   <artifactId>adbcbridge</artifactId>
-  <version>0.1.4</version>
+  <version>0.1.5</version>
 </dependency>
 ```
 
