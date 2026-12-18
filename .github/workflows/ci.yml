@@ -107,10 +107,13 @@ jobs:
   build:
     name: Build (${{ matrix.os }}${{ matrix.arch && format(' {0}', matrix.arch) || '' }})
     runs-on: ${{ matrix.os }}
+    env:
+      # What the release builds for; the wheel step below tags the wheel with it.
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest, macos-15-intel, windows-latest]
         arch: [""]
         include:
           # 32-bit Windows is a supported target: the Access, Excel and Text ODBC
@@ -162,6 +165,18 @@ jobs:
       - name: Show driver manifest
         if: runner.os != 'Windows'
         run: cat dist/etc/adbc/drivers/odbc.toml
+
+      # The packaging steps of the release, on Apple Silicon and on Intel: the
+      # wheel is built, installed into a fresh environment and its library loaded.
+      - uses: actions/setup-python@v7
+        if: runner.os == 'macOS'
+        with:
+          python-version: "3.12"
+      - name: Wheel (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          PYTHON=python scripts/build_macos_wheel.sh build/libadbc_driver_odbc.dylib wheelhouse
+          ls -l wheelhouse
 
       - name: Show driver manifest (Windows)
         if: runner.os == 'Windows'

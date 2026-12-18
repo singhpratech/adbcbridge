@@ -128,9 +128,17 @@ jobs:
           gh release upload "${{ needs.prepare.outputs.tag }}" wheelhouse/*.whl adbcbridge-*-${{ matrix.rid }}.tar.gz --clobber
 
   macos:
-    name: macOS arm64
+    name: macOS ${{ matrix.arch }}
     needs: prepare
-    runs-on: macos-latest
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64,  runner: macos-latest,   rid: osx-arm64 }
+          # Intel: the wheel only.  The NuGet and Maven packages stay on the four
+          # platforms they list, so the osx-x64 tarball is a release asset and no more.
+          - { arch: x86_64, runner: macos-15-intel, rid: osx-x64 }
     env:
       MACOSX_DEPLOYMENT_TARGET: "14.0"
     steps:
@@ -141,42 +149,21 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$(brew --prefix unixodbc)"
           cmake --build build --parallel 4
           ctest --test-dir build --output-on-failure
-      - name: Refer to unixODBC by rpath, not by Homebrew's absolute path
-        # The link step records unixODBC as /opt/homebrew/opt/unixodbc/lib/libodbc.2.dylib,
-        # so the shipped library loaded on a Mac with unixODBC anywhere else (or no
-        # Homebrew at all) failed with "Library not loaded" before the driver manager
-        # even got a say.  Refer to it by name and search the usual prefixes instead;
-        # the library is deliberately not bundled (see the top of this file).
-        run: |
-          lib=build/libadbc_driver_odbc.dylib
-          brew_odbc="$(otool -L "$lib" | awk '/libodbc/ {print $1}')"
-          echo "linked: $brew_odbc"
-          install_name_tool -change "$brew_odbc" @rpath/libodbc.2.dylib "$lib"
-          for p in /opt/homebrew/opt/unixodbc/lib /opt/homebrew/lib /usr/local/opt/unixodbc/lib /usr/local/lib /opt/local/lib; do
-            install_name_tool -add_rpath "$p" "$lib"
-          done
-          codesign --force --sign - "$lib"
-          otool -L "$lib" | grep libodbc
-          otool -l "$lib" | grep -A2 LC_RPATH | grep path
-          ctest --test-dir build --output-on-failure
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Build and repair the wheel
+      - name: Refer to unixODBC by rpath, build the wheel, install and load it
+        # One script for both architectures, shared with CI: see its comments for
+        # why unixODBC is referred to by rpath and why the wheel names its architecture.
         run: |
-          python -m pip install --upgrade build delocate
-          # setup-python's macOS interpreter is a universal2 build, which would tag the
-          # wheel universal2 and make delocate demand an x86_64 slice; the library is
-          # arm64 only, so say so.
-          _PYTHON_HOST_PLATFORM=macosx-14.0-arm64 ADBCBRIDGE_LIBRARY=$PWD/build/libadbc_driver_odbc.dylib \
-            python -m build --wheel python -o wheelhouse-raw
-          delocate-wheel --exclude libodbc --require-archs arm64 -w wheelhouse -v wheelhouse-raw/*.whl
+          PYTHON=python scripts/build_macos_wheel.sh build/libadbc_driver_odbc.dylib wheelhouse
           ls -l wheelhouse
+          ctest --test-dir build --output-on-failure
       - name: Upload to the release
         run: |
-          mkdir -p natives/osx-arm64 && cp build/libadbc_driver_odbc.dylib natives/osx-arm64/
-          tar czf adbcbridge-${{ needs.prepare.outputs.tag }}-osx-arm64.tar.gz -C natives osx-arm64
-          gh release upload "${{ needs.prepare.outputs.tag }}" wheelhouse/*.whl adbcbridge-*-osx-arm64.tar.gz --clobber
+          mkdir -p natives/${{ matrix.rid }} && cp build/libadbc_driver_odbc.dylib natives/${{ matrix.rid }}/
+          tar czf adbcbridge-${{ needs.prepare.outputs.tag }}-${{ matrix.rid }}.tar.gz -C natives ${{ matrix.rid }}
+          gh release upload "${{ needs.prepare.outputs.tag }}" wheelhouse/*.whl adbcbridge-*-${{ matrix.rid }}.tar.gz --clobber
 
   windows:
     name: Windows x64
