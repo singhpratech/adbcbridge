@@ -285,13 +285,17 @@ cd tests/go && ADBC_ODBC_DRIVER=/abs/path/libadbc_driver_odbc.so \
 
 [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs on every push
 to `main` and every pull request. Its single `build` job is a matrix over Ubuntu,
-macOS, Windows x64 and Windows Win32 (32-bit, where `SQLLEN` is 32 bits wide, as
-the Access, Excel and Text drivers on a 32-bit Office machine require). Each leg
+macOS on Apple Silicon, macOS on Intel, Windows x64 and Windows Win32 (32-bit,
+where `SQLLEN` is 32 bits wide, as the Access, Excel and Text drivers on a 32-bit
+Office machine require). Each leg
 installs the ODBC driver manager where needed, configures (`Debug`, except Win32,
 which builds `Release` because that is the configuration people ship), builds,
 runs the C unit tests with `ctest --test-dir build -C Debug --output-on-failure`
 (`-C Release` on Win32), installs,
-and prints the installed `odbc.toml`.
+and prints the installed `odbc.toml`. The two macOS legs then run
+`scripts/build_macos_wheel.sh`, the packaging step of the release: it builds the
+wheel for that architecture, installs it into a fresh environment and loads the
+bundled library.
 
 The end-to-end tests need an actual ODBC driver, so the Linux leg alone installs
 `libsqliteodbc` and Python 3.12 and additionally runs:
@@ -318,7 +322,7 @@ Continuous integration is described under [What CI runs](#what-ci-runs).
 | Job | Artifact |
 |---|---|
 | `linux` (x86_64, aarch64, manylinux_2_28) | an auditwheel-repaired Python wheel and `adbcbridge-<tag>-<rid>.tar.gz` (containing the `.so`) |
-| `macos` (arm64) | a delocated wheel and `…-osx-arm64.tar.gz` (containing the `.dylib`) |
+| `macos` (arm64, x86_64) | a delocated wheel and `…-osx-arm64.tar.gz` or `…-osx-x64.tar.gz` (containing the `.dylib`), both from `scripts/build_macos_wheel.sh` |
 | `windows` (x64) | a wheel and `…-win-x64.tar.gz` (containing the `.dll`) |
 | `sdist` | a Python source distribution |
 | `crate` | the Rust crate (`cargo package`) |

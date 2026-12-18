@@ -112,9 +112,9 @@ and TOML). If you add a vendored third-party component, record it in `NOTICE`.
   and why it matters (`odbc_reader: handle SQL_NO_TOTAL for wide columns`).
 - Make sure `cmake --build build` is warning-free and `tests/test_sqlite.py`
   passes before opening a PR.
-- CI (`.github/workflows/ci.yml`) builds on ubuntu-latest, macos-latest and
-  windows-latest, and runs the SQLite test suite plus a driver-manifest
-  discovery check on Linux.
+- CI (`.github/workflows/ci.yml`) builds on ubuntu-latest, macos-latest,
+  macos-15-intel and windows-latest, and runs the SQLite test suite plus a
+  driver-manifest discovery check on Linux.
 
 ## Reporting bugs
 
