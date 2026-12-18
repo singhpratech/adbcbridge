@@ -190,8 +190,8 @@ searches, so every binding can load it as <code>driver="odbc"</code> with nothin
 See <a href="#reference-connection-strings">Connection strings</a> and
 <a href="#reference-options">Options</a> for the details.</p>
 <h2 id="current-status">Current status</h2>
-<p>adbcBridge is early software — version <strong>0.1.4</strong>, published on
-<a href="https://github.com/singhpratech/adbcbridge/releases/tag/v0.1.4">GitHub Releases</a>.</p>
+<p>adbcBridge is early software — version <strong>0.1.5</strong>, published on
+<a href="https://github.com/singhpratech/adbcbridge/releases/tag/v0.1.5">GitHub Releases</a>.</p>
 <div class="tw" tabindex="0" role="region" aria-label="Table, scrolls sideways"><table>
 <thead>
 <tr>
@@ -214,7 +214,7 @@ See <a href="#reference-connection-strings">Connection strings</a> and
 </tr>
 <tr>
 <td>Release</td>
-<td>v0.1.4: four prebuilt libraries, four wheels + sdist, crate, NuGet package, jar; on PyPI, crates.io, nuget.org and Maven Central; <code>SHA256SUMS</code>, its GPG signature, build provenance and an SBOM on the release (<a href="#community-security--verifying-a-download">how to verify</a>)</td>
+<td>v0.1.5: five prebuilt libraries, five wheels + sdist, crate, NuGet package, jar; on PyPI, crates.io, nuget.org and Maven Central; <code>SHA256SUMS</code>, its GPG signature, build provenance and an SBOM on the release (<a href="#community-security--verifying-a-download">how to verify</a>)</td>
 </tr>
 </tbody>
 </table></div>
@@ -424,8 +424,8 @@ searches, so every binding can load it as <code>driver="odbc"</code> with nothin
 See <a href="#reference-connection-strings">Connection strings</a> and
 <a href="#reference-options">Options</a> for the details.</p>
 <h2 id="current-status">Current status</h2>
-<p>adbcBridge is early software — version <strong>0.1.4</strong>, published on
-<a href="https://github.com/singhpratech/adbcbridge/releases/tag/v0.1.4">GitHub Releases</a>.</p>
+<p>adbcBridge is early software — version <strong>0.1.5</strong>, published on
+<a href="https://github.com/singhpratech/adbcbridge/releases/tag/v0.1.5">GitHub Releases</a>.</p>
 <div class="tw" tabindex="0" role="region" aria-label="Table, scrolls sideways"><table>
 <thead>
 <tr>
@@ -448,7 +448,7 @@ See <a href="#reference-connection-strings">Connection strings</a> and
 </tr>
 <tr>
 <td>Release</td>
-<td>v0.1.4: four prebuilt libraries, four wheels + sdist, crate, NuGet package, jar; on PyPI, crates.io, nuget.org and Maven Central; <code>SHA256SUMS</code>, its GPG signature, build provenance and an SBOM on the release (<a href="#community-security--verifying-a-download">how to verify</a>)</td>
+<td>v0.1.5: five prebuilt libraries, five wheels + sdist, crate, NuGet package, jar; on PyPI, crates.io, nuget.org and Maven Central; <code>SHA256SUMS</code>, its GPG signature, build provenance and an SBOM on the release (<a href="#community-security--verifying-a-download">how to verify</a>)</td>
 </tr>
 </tbody>
 </table></div>
@@ -677,7 +677,7 @@ On Linux the assets are named <code>adbcbridge-&lt;tag&gt;-linux-x64.tar.gz</cod
 <code>adbcbridge-&lt;tag&gt;-linux-arm64.tar.gz</code> (ARM64), built on <code>manylinux_2_28</code> so they
 run on any reasonably recent glibc-based distribution.</p>
 <pre><code class="language-sh">sha256sum -c SHA256SUMS --ignore-missing     # SHA256SUMS is on the same release page
-tar xzf adbcbridge-v0.1.4-linux-x64.tar.gz
+tar xzf adbcbridge-v0.1.5-linux-x64.tar.gz
 # → linux-x64/libadbc_driver_odbc.so
 </code></pre>
 <p>The checksum file is signed by the release key (<code>SHA256SUMS.asc</code>); releases after v0.1.0 also
@@ -692,7 +692,7 @@ and <a href="#getting-started-install-linux--via-installsh"><code>install.sh</co
 you both the binding and the driver in one step:</p>
 <pre><code class="language-sh">pip install adbcbridge          # from PyPI
 # or, from a downloaded release wheel (the aarch64 wheel is named likewise):
-pip install adbcbridge-0.1.4-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
+pip install adbcbridge-0.1.5-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
 pip install adbc-driver-manager pyarrow
 </code></pre>
 <p>The wheel's own <code>adbcbridge.driver_path()</code> finds the bundled library, so nothing
@@ -953,9 +953,10 @@ extra wrinkle that is unique to macOS: some vendor drivers ship built against a
 <em>different</em> ODBC driver manager (iODBC) than the default one (unixODBC), and the
 two are not interchangeable. That is explained in full below.</p>
 <blockquote>
-<p><strong>Note:</strong> The prebuilt macOS release library is <strong>Apple Silicon (arm64) only</strong>.
-There is no Intel (x86-64) build. On an Intel Mac you must build from source
-(<code>cmake</code>), and against whichever driver manager your vendor drivers use.</p>
+<p><strong>Note:</strong> The prebuilt macOS release library and wheel come in two builds, one
+for <strong>Apple Silicon (arm64)</strong> and one for <strong>Intel (x86-64)</strong>; the Intel build
+starts with 0.1.5. Both are built against unixODBC. The compatibility results
+for macOS were measured on Apple Silicon.</p>
 </blockquote>
 <h2 id="1-the-odbc-driver-manager">1. The ODBC driver manager</h2>
 <p>macOS has two ODBC driver managers, and which one you need depends on your
@@ -1040,30 +1041,31 @@ manager registered it:</p>
 </code></pre>
 <h2 id="3-adbcbridge">3. adbcBridge</h2>
 <h3 id="from-the-github-release-prebuilt-library">From the GitHub Release (prebuilt library)</h3>
-<p>The macOS release asset is <code>adbcbridge-&lt;tag&gt;-osx-arm64.tar.gz</code>, containing
-<code>osx-arm64/libadbc_driver_odbc.dylib</code>. It is built against unixODBC, for Apple
-Silicon.</p>
+<p>The macOS release assets are <code>adbcbridge-&lt;tag&gt;-osx-arm64.tar.gz</code> for Apple
+Silicon and <code>adbcbridge-&lt;tag&gt;-osx-x64.tar.gz</code> for Intel, each containing
+<code>&lt;rid&gt;/libadbc_driver_odbc.dylib</code>. Both are built against unixODBC.</p>
 <pre><code class="language-sh">shasum -a 256 -c SHA256SUMS --ignore-missing   # SHA256SUMS is on the same release page
-tar xzf adbcbridge-v0.1.4-osx-arm64.tar.gz
-# → osx-arm64/libadbc_driver_odbc.dylib
+tar xzf adbcbridge-v0.1.5-osx-arm64.tar.gz
+# → osx-arm64/libadbc_driver_odbc.dylib   (Intel: the osx-x64 tarball and directory)
 </code></pre>
 <h3 id="from-the-python-wheel-bundles-the-library">From the Python wheel (bundles the library)</h3>
-<p>The macOS wheel is tagged <strong><code>macosx_14_0_arm64</code></strong> — that is, it targets macOS
-14.0 or later on Apple Silicon (<code>MACOSX_DEPLOYMENT_TARGET</code> is <code>14.0</code>; the
-release build passes <code>_PYTHON_HOST_PLATFORM=macosx-14.0-arm64</code>, which the wheel
-tag normalises to).</p>
+<p>There are two macOS wheels, tagged <strong><code>macosx_14_0_arm64</code></strong> (Apple Silicon) and
+<strong><code>macosx_14_0_x86_64</code></strong> (Intel) — that is, both target macOS 14.0 or later
+(<code>MACOSX_DEPLOYMENT_TARGET</code> is <code>14.0</code>; the release build passes
+<code>_PYTHON_HOST_PLATFORM=macosx-14.0-&lt;arch&gt;</code>, which the wheel tag normalises to).
+<code>pip</code> picks the one that matches the Python it runs under.</p>
 <pre><code class="language-sh">pip install adbcbridge          # from PyPI
 # or a downloaded release wheel:
-pip install adbcbridge-0.1.4-py3-none-macosx_14_0_arm64.whl
+pip install adbcbridge-0.1.5-py3-none-macosx_14_0_arm64.whl
 pip install adbc-driver-manager pyarrow
 </code></pre>
 <blockquote>
-<p><strong>Note (the universal caveat):</strong> the wheel is <strong>arm64 only</strong>, not a
-universal2 (fat) wheel. Python interpreters from python.org are often
-universal2 builds; the release build tags the wheel <code>macosx_14_0_arm64</code>
-explicitly so packaging tools do not demand a nonexistent x86-64 slice. On an
-Intel Mac, or under an x86-64 (Rosetta) Python, this wheel will not match —
-build from source instead.</p>
+<p><strong>Note (the universal caveat):</strong> each wheel carries <strong>one architecture</strong>; neither
+is a universal2 (fat) wheel. Python interpreters from python.org are often
+universal2 builds; the release build names the architecture in the wheel tag
+explicitly so packaging tools do not demand a slice the library does not have.
+An x86-64 Python on Apple Silicon (Rosetta) gets the Intel wheel, and then
+needs an x86-64 unixODBC and x86-64 vendor drivers to go with it.</p>
 </blockquote>
 <h3 id="from-source-cmake">From source (cmake)</h3>
 <pre><code class="language-sh">brew install cmake unixodbc
@@ -1126,8 +1128,8 @@ with dbapi.connect(driver=&quot;odbc&quot;,
 </code></pre>
 <h2 id="known-limitations">Known limitations</h2>
 <ul>
-<li><strong>Apple Silicon only</strong> for the prebuilt library and wheel; no Intel build is
-  published.</li>
+<li><strong>Intel builds start with 0.1.5.</strong> Earlier releases carry the prebuilt library
+  and wheel for Apple Silicon only.</li>
 <li><strong>Two driver managers, two bridge builds.</strong> A driver built against iODBC needs
   an iODBC-built bridge; a driver built against unixODBC needs the unixODBC-built
   bridge. You cannot mix a driver and a bridge across the two managers.</li>
@@ -1189,14 +1191,14 @@ is kept on Windows too (the build sets it deliberately, so the file is
 <h3 id="from-the-github-release-prebuilt-library">From the GitHub Release (prebuilt library)</h3>
 <p>The Windows release asset is <code>adbcbridge-&lt;tag&gt;-win-x64.tar.gz</code>, containing
 <code>win-x64/libadbc_driver_odbc.dll</code>, built for 64-bit x86 with MSVC.</p>
-<p>The release page also carries <code>SHA256SUMS</code>; <code>Get-FileHash adbcbridge-v0.1.4-win-x64.tar.gz -Algorithm SHA256</code>
+<p>The release page also carries <code>SHA256SUMS</code>; <code>Get-FileHash adbcbridge-v0.1.5-win-x64.tar.gz -Algorithm SHA256</code>
 in PowerShell gives the value to compare. <a href="#community-security--verifying-a-download">Security</a>
 covers checking the file's GPG signature, and the provenance and SBOM that releases after v0.1.0 add.</p>
 <h3 id="from-the-python-wheel">From the Python wheel</h3>
 <p>The Windows wheel bundles the DLL. Install it, plus the ADBC client:</p>
 <pre><code>pip install adbcbridge          # from PyPI
 # or, from a downloaded release wheel:
-pip install adbcbridge-0.1.4-py3-none-win_amd64.whl
+pip install adbcbridge-0.1.5-py3-none-win_amd64.whl
 pip install adbc-driver-manager pyarrow
 </code></pre>
 <h3 id="from-source-and-the-cmake-install-layout">From source, and the <code>cmake --install</code> layout</h3>
@@ -1924,9 +1926,9 @@ Install the wheel for your platform:</p>
 <pre><code class="language-sh">pip install adbcbridge
 </code></pre>
 <p>That installs the wheel from <a href="https://pypi.org/project/adbcbridge/">PyPI</a>. The same
-wheels are attached to the GitHub Release (<code>adbcbridge-0.1.4-py3-none-&lt;platform&gt;.whl</code>),
+wheels are attached to the GitHub Release (<code>adbcbridge-0.1.5-py3-none-&lt;platform&gt;.whl</code>),
 so an offline machine can install one directly:</p>
-<pre><code class="language-sh">pip install ./adbcbridge-0.1.4-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
+<pre><code class="language-sh">pip install ./adbcbridge-0.1.5-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
 </code></pre>
 <p>Or install from a source checkout:</p>
 <pre><code class="language-sh">pip install ./python
@@ -1972,6 +1974,10 @@ python -m build --wheel python     # picks up ./build/libadbc_driver_odbc.so
 <tr>
 <td>macOS arm64 (Apple Silicon, macOS 14+)</td>
 <td><code>py3-none-macosx_14_0_arm64</code></td>
+</tr>
+<tr>
+<td>macOS x86-64 (Intel, macOS 14+; from 0.1.5)</td>
+<td><code>py3-none-macosx_14_0_x86_64</code></td>
 </tr>
 <tr>
 <td>Windows x64</td>
@@ -2905,7 +2911,7 @@ on Unix, <code>odbc32</code> on Windows for ODBC; <code>adbc_driver_manager</cod
 </tr>
 <tr>
 <td>Version</td>
-<td><code>0.1.4</code> (early)</td>
+<td><code>0.1.5</code> (early)</td>
 </tr>
 <tr>
 <td>Edition</td>
@@ -3036,7 +3042,7 @@ adbc_core = &quot;0.24&quot;
 </code></pre>
 <p><strong>From git</strong> (a pinned tag, if you prefer the repository over the registry):</p>
 <pre><code class="language-toml">[dependencies]
-adbcbridge = { git = &quot;https://github.com/singhpratech/adbcbridge&quot;, tag = &quot;v0.1.4&quot; }
+adbcbridge = { git = &quot;https://github.com/singhpratech/adbcbridge&quot;, tag = &quot;v0.1.5&quot; }
 adbc_core = &quot;0.24&quot;
 </code></pre>
 <p><strong>From a local checkout</strong> (a build tree next to a source checkout is also found
@@ -3440,7 +3446,7 @@ the same way that adbcBridge's <code>adbc.odbc.max_bind_bytes</code> does, so th
 bounded identically.</p>
 <h2 id="known-limitations">Known limitations</h2>
 <ul>
-<li><strong>Early release (0.1.4).</strong> The API surface is small and may change. The
+<li><strong>Early release (0.1.5).</strong> The API surface is small and may change. The
   ADBC Driver Foundry validation suite runs against the driver from
   <code>tests/validation/</code> (latest results in <code>tests/validation/RESULTS.md</code>; driver
   defects it found are still being worked through); prebuilt driver tarballs
@@ -3465,7 +3471,7 @@ back — all through the ADBC traits.</p>
 <p><code>Cargo.toml</code>:</p>
 <pre><code class="language-toml">[package]
 name = &quot;adbcbridge-example&quot;
-version = &quot;0.1.4&quot;
+version = &quot;0.1.5&quot;
 edition = &quot;2021&quot;
 
 [dependencies]
@@ -3583,7 +3589,7 @@ statements, Arrow record batches — is the <code>Apache.Arrow.Adbc</code> API.<
 </tr>
 <tr>
 <td>Version</td>
-<td><code>0.1.4</code></td>
+<td><code>0.1.5</code></td>
 </tr>
 <tr>
 <td>Target frameworks</td>
@@ -3634,7 +3640,7 @@ automatically.</p>
 <hr />
 <h2 id="install">Install</h2>
 <h3 id="from-nugetorg">From nuget.org</h3>
-<pre><code class="language-sh">dotnet add package AdbcBridge --version 0.1.4
+<pre><code class="language-sh">dotnet add package AdbcBridge --version 0.1.5
 </code></pre>
 <p>The package carries the native library for <code>linux-x64</code>, <code>linux-arm64</code>, <code>osx-arm64</code>
 and <code>win-x64</code>, so nothing else needs installing beyond an ODBC driver for your database.</p>
@@ -3649,7 +3655,7 @@ mkdir -p localnuget
 dotnet nuget add source &quot;$PWD/localnuget&quot; --name adbcbridge-local
 
 # 3. Add the package to your project.
-dotnet add package AdbcBridge --version 0.1.4 --source adbcbridge-local
+dotnet add package AdbcBridge --version 0.1.5 --source adbcbridge-local
 </code></pre>
 <p>The release <code>.nupkg</code> is available on the project's GitHub Releases page at
 <a href="https://github.com/singhpratech/adbcbridge/releases">https://github.com/singhpratech/adbcbridge/releases</a>. The package's own
@@ -4203,7 +4209,7 @@ result.</p>
   &lt;ItemGroup&gt;
     &lt;!-- From nuget.org; for a release .nupkg instead, add a local source:
          dotnet nuget add source &quot;$PWD/localnuget&quot; --name adbcbridge-local --&gt;
-    &lt;PackageReference Include=&quot;AdbcBridge&quot; Version=&quot;0.1.4&quot; /&gt;
+    &lt;PackageReference Include=&quot;AdbcBridge&quot; Version=&quot;0.1.5&quot; /&gt;
   &lt;/ItemGroup&gt;
 
 &lt;/Project&gt;
@@ -4322,7 +4328,7 @@ connections, statements, <code>ArrowReader</code>, <code>VectorSchemaRoot</code>
 </tr>
 <tr>
 <td>version</td>
-<td><code>0.1.4</code></td>
+<td><code>0.1.5</code></td>
 </tr>
 <tr>
 <td>Automatic-Module-Name</td>
@@ -4431,7 +4437,7 @@ plugin's argument list. For example, with the Surefire test plugin:</p>
 <pre><code class="language-xml">&lt;dependency&gt;
   &lt;groupId&gt;org.adbcbridge&lt;/groupId&gt;
   &lt;artifactId&gt;adbcbridge&lt;/artifactId&gt;
-  &lt;version&gt;0.1.4&lt;/version&gt;
+  &lt;version&gt;0.1.5&lt;/version&gt;
 &lt;/dependency&gt;
 </code></pre>
 <p><code>adbc-core</code>, <code>adbc-driver-jni</code>, <code>arrow-vector</code> and <code>arrow-memory-netty</code> come in
@@ -4447,14 +4453,14 @@ generates a dependency-less POM, so declare the runtime dependencies alongside:<
     -Dfile=adbcbridge-0.1.2.jar \
     -DgroupId=org.adbcbridge \
     -DartifactId=adbcbridge \
-    -Dversion=0.1.4 \
+    -Dversion=0.1.5 \
     -Dpackaging=jar
 </code></pre>
 <pre><code class="language-xml">&lt;dependencies&gt;
   &lt;dependency&gt;
     &lt;groupId&gt;org.adbcbridge&lt;/groupId&gt;
     &lt;artifactId&gt;adbcbridge&lt;/artifactId&gt;
-    &lt;version&gt;0.1.4&lt;/version&gt;
+    &lt;version&gt;0.1.5&lt;/version&gt;
   &lt;/dependency&gt;
   &lt;!-- Only needed for a locally installed jar; Maven Central resolves them transitively. --&gt;
   &lt;dependency&gt;
@@ -5021,7 +5027,7 @@ through the SQLite ODBC driver, runs a query, and reads the Arrow result.</p>
   &lt;dependency&gt;
     &lt;groupId&gt;org.adbcbridge&lt;/groupId&gt;
     &lt;artifactId&gt;adbcbridge&lt;/artifactId&gt;
-    &lt;version&gt;0.1.4&lt;/version&gt;
+    &lt;version&gt;0.1.5&lt;/version&gt;
   &lt;/dependency&gt;
 
   &lt;!-- Only needed when adbcbridge was installed from a downloaded jar;
@@ -10015,13 +10021,17 @@ caches the Maven downloads between runs:</p>
 <h3 id="what-ci-runs">What CI runs</h3>
 <p><a href="https://github.com/singhpratech/adbcbridge/blob/main/.github/workflows/ci.yml"><code>.github/workflows/ci.yml</code></a> runs on every push
 to <code>main</code> and every pull request. Its single <code>build</code> job is a matrix over Ubuntu,
-macOS, Windows x64 and Windows Win32 (32-bit, where <code>SQLLEN</code> is 32 bits wide, as
-the Access, Excel and Text drivers on a 32-bit Office machine require). Each leg
+macOS on Apple Silicon, macOS on Intel, Windows x64 and Windows Win32 (32-bit,
+where <code>SQLLEN</code> is 32 bits wide, as the Access, Excel and Text drivers on a 32-bit
+Office machine require). Each leg
 installs the ODBC driver manager where needed, configures (<code>Debug</code>, except Win32,
 which builds <code>Release</code> because that is the configuration people ship), builds,
 runs the C unit tests with <code>ctest --test-dir build -C Debug --output-on-failure</code>
 (<code>-C Release</code> on Win32), installs,
-and prints the installed <code>odbc.toml</code>.</p>
+and prints the installed <code>odbc.toml</code>. The two macOS legs then run
+<code>scripts/build_macos_wheel.sh</code>, the packaging step of the release: it builds the
+wheel for that architecture, installs it into a fresh environment and loads the
+bundled library.</p>
 <p>The end-to-end tests need an actual ODBC driver, so the Linux leg alone installs
 <code>libsqliteodbc</code> and Python 3.12 and additionally runs:</p>
 <ul>
@@ -10053,8 +10063,8 @@ and prints the installed <code>odbc.toml</code>.</p>
 <td>an auditwheel-repaired Python wheel and <code>adbcbridge-&lt;tag&gt;-&lt;rid&gt;.tar.gz</code> (containing the <code>.so</code>)</td>
 </tr>
 <tr>
-<td><code>macos</code> (arm64)</td>
-<td>a delocated wheel and <code>…-osx-arm64.tar.gz</code> (containing the <code>.dylib</code>)</td>
+<td><code>macos</code> (arm64, x86_64)</td>
+<td>a delocated wheel and <code>…-osx-arm64.tar.gz</code> or <code>…-osx-x64.tar.gz</code> (containing the <code>.dylib</code>), both from <code>scripts/build_macos_wheel.sh</code></td>
 </tr>
 <tr>
 <td><code>windows</code> (x64)</td>
@@ -11503,6 +11513,10 @@ ODBC is the first bridge; the name leaves room for the others.</p>
 <td>done (0.1.4)</td>
 </tr>
 <tr>
+<td>macOS on Intel (x86_64): a Python wheel (<code>py3-none-macosx_14_0_x86_64</code>) and a prebuilt library, built and load-tested in CI next to the Apple Silicon ones (<code>scripts/build_macos_wheel.sh</code>); the NuGet package and the Maven jar keep their four platforms</td>
+<td>done (0.1.5)</td>
+</tr>
+<tr>
 <td><strong>Driver bootstrap</strong>: <code>install.sh --drivers</code> installs the open-licence ODBC drivers a first run needs (sqliteodbc, psqlodbc, MariaDB Connector/ODBC through apt, dnf or Homebrew; clickhouse-odbc from its pinned, checksummed release tarball) and prints what landed where with a connection string each; vendor drivers (Oracle, Db2, SQL Server, Snowflake…) stay the user's download — their licences do not allow redistribution, and Windows already ships the SQL Server driver</td>
 <td>done (0.1.4), Linux and macOS</td>
 </tr>
@@ -12859,7 +12873,7 @@ a behaviour change. Make sure <code>cmake --build build</code> is warning-free a
    <code>workflow_dispatch</code> run with no tag is a dry run against a draft that the last
    job deletes.</li>
 <li><strong><code>linux</code> / <code>macos</code> / <code>windows</code></strong> — build the driver library on each platform
-   (Linux x86_64 and aarch64 under <code>manylinux_2_28</code>, macOS arm64, Windows x64),
+   (Linux x86_64 and aarch64 under <code>manylinux_2_28</code>, macOS arm64 and x86_64, Windows x64),
    run <code>ctest</code>, build a <code>py3-none-&lt;platform&gt;</code> Python wheel with the library
    bundled, repair it (<code>auditwheel</code> / <code>delocate</code>) with the OS's own <code>libodbc</code>
    deliberately <strong>excluded</strong>, and upload the wheel and the bare library
