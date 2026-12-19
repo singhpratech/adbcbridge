@@ -1,9 +1,9 @@
 {
- "as_of": "2026-12-17T13:19:25Z",
+ "as_of": "2026-12-19T12:23:42Z",
  "window_days": 7,
  "count": 53,
  "with_project_activity": 43,
- "fixed": 19,
+ "fixed": 20,
  "items": [
   {
    "project": "ArcadeDB",
@@ -794,8 +794,8 @@
    "reporter": "amotl",
    "what": "A fourth `--sql-backend`, `adbcbridge`, for omniload's SQL sources: dlt's registered table-loader hook, SQLAlchemy reflection and query compilation kept, Arrow batches read through the database's ODBC driver via adbcBridge; the ODBC connection string derived from the source URI for PostgreSQL, SQL Server, CrateDB and MySQL, `--sql-odbc-uri` for the rest; tests on PostgreSQL 18, CrateDB 5.10.11 and SQL Server 2025/2022, a handbook page and changelog entry. Contribution rather than a report: the first integration requested from outside",
    "kind": "issue",
-   "state": "open",
-   "closed_at": null,
+   "state": "fixed",
+   "closed_at": "2026-12-19T03:43:46Z",
    "labels": [
     "help wanted",
     "pitch",
@@ -854,10 +854,10 @@
      "url": "https://github.com/panodata/omniload/commit/adee2078e0bc2b1f6ccd5134c50331de8f420731"
     }
    ],
-   "reporter_comments": 6,
+   "reporter_comments": 9,
    "community_comments": 0,
-   "last_activity": "2026-09-15T14:53:21Z",
-   "pulse": false
+   "last_activity": "2026-12-19T03:43:46Z",
+   "pulse": true
   },
   {
    "project": "QuestDB documentation",
