@@ -1,9 +1,9 @@
 {
- "as_of": "2026-12-19T12:23:42Z",
+ "as_of": "2026-12-23T06:35:36Z",
  "window_days": 7,
  "count": 53,
  "with_project_activity": 43,
- "fixed": 20,
+ "fixed": 23,
  "items": [
   {
    "project": "ArcadeDB",
@@ -1157,8 +1157,8 @@
    "reporter": "singhpratech",
    "what": "Column-wise parameter arrays step fixed-length C types (`SQL_C_SLONG`, `SQL_C_SBIGINT`, `SQL_C_DOUBLE`, dates, timestamps) at the `BufferLength` stride, which the specification says is ignored for those types; every row receives row 1's values and the NULL indicator lands in the wrong row, with `SQL_SUCCESS` throughout. `SQL_C_CHAR` arrays are correct. Filed with three plain-ODBC C programs; reproduces on 3.0.1 and 3.5.0-rc1; row-wise binding works around it.",
    "kind": "issue",
-   "state": "open",
-   "closed_at": null,
+   "state": "fixed",
+   "closed_at": "2026-12-23T06:12:05Z",
    "labels": [],
    "reactions": 0,
    "maintainer_events": [
@@ -1168,7 +1168,7 @@
      "actor": "fdcastel",
      "title": "Fix column-wise parameter arrays reading element 0 for fixed-length C types (#299)",
      "url": "https://github.com/FirebirdSQL/firebird-odbc-driver/pull/308",
-     "state": "open"
+     "state": "merged"
     },
     {
      "type": "pull_request",
@@ -1176,7 +1176,7 @@
      "actor": "fdcastel",
      "title": "Fix numeric parameters silently sent as NULL after a character-typed bind (#300)",
      "url": "https://github.com/FirebirdSQL/firebird-odbc-driver/pull/302",
-     "state": "open"
+     "state": "merged"
     },
     {
      "type": "comment",
@@ -1192,13 +1192,32 @@
      "actor": "fdcastel",
      "title": "Return the cumulative row count after a parameter-array execute",
      "url": "https://github.com/FirebirdSQL/firebird-odbc-driver/pull/311",
-     "state": "open"
+     "state": "merged"
+    },
+    {
+     "type": "commit",
+     "at": "2026-12-23T06:12:05Z",
+     "actor": "mariuz",
+     "url": "https://github.com/FirebirdSQL/firebird-odbc-driver/commit/05d2dcbd0c6781f5ccd99a8797074fba0debb03c"
+    },
+    {
+     "type": "commit",
+     "at": "2026-12-23T06:12:05Z",
+     "actor": "mariuz",
+     "url": "https://github.com/FirebirdSQL/firebird-odbc-driver/commit/224278fb821ab35c49a7a80641365499dba3a990"
+    },
+    {
+     "type": "closed",
+     "at": "2026-12-23T06:12:05Z",
+     "actor": "mariuz",
+     "reason": null,
+     "commit": null
     }
    ],
-   "reporter_comments": 1,
+   "reporter_comments": 2,
    "community_comments": 0,
-   "last_activity": "2026-09-07T05:35:48Z",
-   "pulse": false
+   "last_activity": "2026-12-23T06:12:05Z",
+   "pulse": true
   },
   {
    "project": "Firebird ODBC (OdbcFb)",
@@ -1210,8 +1229,8 @@
    "reporter": "singhpratech",
    "what": "Once a NULL has been bound to a `SQL_BIGINT` parameter with a character C type (`SQL_C_DEFAULT` or `SQL_C_CHAR`), every later `SQL_C_SBIGINT` rebind of that parameter writes NULL; `INTEGER` with the same pattern is fine. Reproduces on 3.0.1 and 3.5.0-rc1.",
    "kind": "issue",
-   "state": "open",
-   "closed_at": null,
+   "state": "fixed",
+   "closed_at": "2026-12-23T05:41:35Z",
    "labels": [],
    "reactions": 0,
    "maintainer_events": [
@@ -1229,7 +1248,7 @@
      "actor": "fdcastel",
      "title": "Fix numeric parameters silently sent as NULL after a character-typed bind (#300)",
      "url": "https://github.com/FirebirdSQL/firebird-odbc-driver/pull/302",
-     "state": "open"
+     "state": "merged"
     },
     {
      "type": "pull_request",
@@ -1237,7 +1256,7 @@
      "actor": "fdcastel",
      "title": "Fix silent data loss binding numeric to VARCHAR via stored procedure",
      "url": "https://github.com/FirebirdSQL/firebird-odbc-driver/pull/292",
-     "state": "open"
+     "state": "merged"
     },
     {
      "type": "comment",
@@ -1246,12 +1265,25 @@
      "association": "member",
      "text": "The PR is up: #302. It describes INPUT parameters from the prepare-time snapshot (`orgSqlProperties`) instead of the live var, as sketched above, with the shape A cases from the matrix as regression tests. CI build for the PR: https://github.com/FirebirdSQL/firebird-odbc-driver/actions/runs/34048760719 (artifact `linux-x64-binaries` contains `libOdbcFb.so`), if that saves you a build. Results from…",
      "url": "https://github.com/FirebirdSQL/firebird-odbc-driver/issues/300#issuecomment-5562182737"
+    },
+    {
+     "type": "commit",
+     "at": "2026-12-23T05:41:35Z",
+     "actor": "mariuz",
+     "url": "https://github.com/FirebirdSQL/firebird-odbc-driver/commit/45ea120d8acd1265ee49482952f4bd7c6b53e9cc"
+    },
+    {
+     "type": "closed",
+     "at": "2026-12-23T05:41:36Z",
+     "actor": "mariuz",
+     "reason": null,
+     "commit": null
     }
    ],
    "reporter_comments": 1,
    "community_comments": 0,
-   "last_activity": "2026-09-06T21:08:05Z",
-   "pulse": false
+   "last_activity": "2026-12-23T05:41:36Z",
+   "pulse": true
   },
   {
    "project": "Firebird ODBC (OdbcFb)",
@@ -1263,8 +1295,8 @@
    "reporter": "singhpratech",
    "what": "`SQLPrepare` and `SQLExecDirect` discard `SQL_ATTR_ROWS_FETCHED_PTR` and `SQL_ATTR_ROW_STATUS_PTR` set before them, so a block cursor never learns how many rows a fetch returned; set after them they work. Reproduces on 3.0.1 and 3.5.0-rc1. Confirmed on Windows by F.D. Castel 2026-09-06 (cause: the implementation row descriptor was rebuilt on every prepare and cleared its `ROWS_PROCESSED_PTR` / `ARRAY_STATUS_PTR`).",
    "kind": "issue",
-   "state": "open",
-   "closed_at": null,
+   "state": "fixed",
+   "closed_at": "2026-12-23T06:11:47Z",
    "labels": [],
    "reactions": 0,
    "maintainer_events": [
@@ -1274,7 +1306,7 @@
      "actor": "fdcastel",
      "title": "Fix SQLPrepare discarding SQL_ATTR_ROWS_FETCHED_PTR and SQL_ATTR_ROW_STATUS_PTR (#301)",
      "url": "https://github.com/FirebirdSQL/firebird-odbc-driver/pull/303",
-     "state": "open"
+     "state": "merged"
     },
     {
      "type": "comment",
@@ -1283,12 +1315,31 @@
      "association": "member",
      "text": "Confirmed on Windows too, with the same output from your program. Cause: `OdbcDesc::setDefaultImplDesc` rebuilds the implementation row descriptor on every prepare and cleared its `SQL_DESC_ROWS_PROCESSED_PTR` / `SQL_DESC_ARRAY_STATUS_PTR` while doing so. The parameter descriptor never did that, which is why `SQL_ATTR_PARAMS_PROCESSED_PTR` survives a prepare and these two did not. Fix in #303: two…",
      "url": "https://github.com/FirebirdSQL/firebird-odbc-driver/issues/301#issuecomment-5562178686"
+    },
+    {
+     "type": "commit",
+     "at": "2026-12-23T06:11:47Z",
+     "actor": "mariuz",
+     "url": "https://github.com/FirebirdSQL/firebird-odbc-driver/commit/87b151d7e63ab78fc769cbabf408898afad0cb42"
+    },
+    {
+     "type": "commit",
+     "at": "2026-12-23T06:11:47Z",
+     "actor": "mariuz",
+     "url": "https://github.com/FirebirdSQL/firebird-odbc-driver/commit/8e89e1c5be4e8461c3029aae88360be2d873c3a6"
+    },
+    {
+     "type": "closed",
+     "at": "2026-12-23T06:11:47Z",
+     "actor": "mariuz",
+     "reason": null,
+     "commit": null
     }
    ],
    "reporter_comments": 0,
    "community_comments": 0,
-   "last_activity": "2026-09-06T21:07:20Z",
-   "pulse": false
+   "last_activity": "2026-12-23T06:11:47Z",
+   "pulse": true
   },
   {
    "project": "taos-odbc (TDengine)",
