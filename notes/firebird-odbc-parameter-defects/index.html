@@ -142,6 +142,21 @@ moving a <code>SQL_C_CHAR</code> NULL from row 3 to row 1. He is assembling the 
 workarounds in adbcBridge stay until a release carries the fixes, and parameter arrays go back
 on for this driver when it does; the matrix row and the tracker will say which release.</p>
 </div>
+<div class="callout">
+<p><strong>Update, 2026-12-23: all three fixes are merged.</strong> The driver's maintainer reviewed the fix
+pull requests on 2026-12-22 and merged them the next day, which closed #299, #300 and #301.
+<a href="https://github.com/FirebirdSQL/firebird-odbc-driver/pull/302">PR #302</a> went in as it was, the
+same single commit that was run here on Linux. His review added a point to each of the other
+two, and he fixed both before merging. With
+<a href="https://github.com/FirebirdSQL/firebird-odbc-driver/pull/303">PR #303</a> in place, a later
+<code>SQLFetch</code> wrote through the arguments of an earlier <code>SQLExtendedFetch</code>, which uses the same
+descriptor fields; the application's pointers are now restored after the call.
+<a href="https://github.com/FirebirdSQL/firebird-odbc-driver/pull/308">PR #308</a> fixed the reported
+<code>BufferLength</code> = 0 case, while a non-zero <code>BufferLength</code> on a fixed-length type was still used
+as the stride; the driver now always steps by the size of the C type. Those two added commits
+have not been run here yet. No release carries the fixes yet (the latest is 3.5.0-rc1), so the
+workarounds in adbcBridge stay.</p>
+</div>
 <p>Where this comes from: the adbcBridge compatibility matrix runs one workload through every
 database's ODBC driver on Linux, macOS and Windows and records each failure with its first
 error; the row for this database is at <a href="https://adbcbridge.org/matrix/#firebird">https://adbcbridge.org/matrix/#firebird</a>, and the
