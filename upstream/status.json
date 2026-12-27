@@ -1,5 +1,5 @@
 {
- "as_of": "2026-12-26T21:58:01Z",
+ "as_of": "2026-12-27T13:29:50Z",
  "window_days": 7,
  "count": 53,
  "with_project_activity": 43,
@@ -857,7 +857,7 @@
    "reporter_comments": 9,
    "community_comments": 0,
    "last_activity": "2026-12-19T03:43:46Z",
-   "pulse": true
+   "pulse": false
   },
   {
    "project": "QuestDB documentation",
